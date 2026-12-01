@@ -1,0 +1,8 @@
+scenario,source,stage,assembled_input_tokens,incremental_tokens,combined_limit,reserved_output,reported_input,reported_output,excess_before_generation,generation_calls
+accounting,measured,question,36,36,,,,,,
+accounting,measured,plus instructions,55,19,,,,,,
+accounting,measured,plus tool schema,207,152,,,,,,
+accounting,measured,plus history,232,25,8192,96,232,29,0,1
+overflow,measured,55 distractors plus notice,2254,,640,96,,,1710,0
+planning,illustrative,3k instructions and 6k history and 8k evidence,17000,,16000,2000,,,3000,0
+your-run,worksheet,fill from your fully rendered request,,,,,,,,

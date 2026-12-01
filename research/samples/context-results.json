@@ -1,0 +1,3723 @@
+{
+  "model": "Qwen/Qwen3-4B",
+  "prompt": "museum-evidence-v1",
+  "schema": "decision-evidence-v1",
+  "checkpoint": "task-ref-v1",
+  "tokenizer": "vLLM /tokenize using same chat template",
+  "settings": {
+    "seeds": [
+      17,
+      31,
+      47,
+      59,
+      71
+    ],
+    "temperature": 0.35,
+    "topP": 0.9,
+    "reservedOutput": 96,
+    "policyCombinedBudget": 640,
+    "thinking": false
+  },
+  "overflow": {
+    "combined": 640,
+    "input": 2254,
+    "reserve": 96,
+    "remove": 1710,
+    "generationCalls": 0
+  },
+  "accounting": {
+    "description": "Named tool required for this accounting measurement. The client never dispatches it.",
+    "request": {
+      "model": "Qwen/Qwen3-4B",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Use the lookup tool to retrieve the dated public notice for the visitor."
+        },
+        {
+          "role": "user",
+          "content": "I mean the museum admission desk."
+        },
+        {
+          "role": "assistant",
+          "content": "I will use the public museum notices."
+        },
+        {
+          "role": "user",
+          "content": "Can I get in at 16:30 on 2030-12-24?"
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "lookup_notice",
+            "description": "Read the current public notice for one calendar date.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "description": "Calendar date YYYY-MM-DD"
+                }
+              },
+              "required": [
+                "date"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      ],
+      "tool_choice": {
+        "type": "function",
+        "function": {
+          "name": "lookup_notice"
+        }
+      },
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "max_tokens": 96,
+      "temperature": 0,
+      "seed": 17
+    },
+    "requestBytes": 797,
+    "stages": [
+      {
+        "name": "question",
+        "total": 36,
+        "increment": 36
+      },
+      {
+        "name": "instructions",
+        "total": 55,
+        "increment": 19
+      },
+      {
+        "name": "tool_schema",
+        "total": 207,
+        "increment": 152
+      },
+      {
+        "name": "history",
+        "total": 232,
+        "increment": 25
+      }
+    ],
+    "reservedOutput": 96,
+    "reported": {
+      "prompt_tokens": 232,
+      "total_tokens": 261,
+      "completion_tokens": 29,
+      "prompt_tokens_details": null,
+      "completion_tokens_details": null
+    },
+    "proposal": [
+      {
+        "id": "chatcmpl-tool-87472c926e14cfe5",
+        "type": "function",
+        "function": {
+          "name": "lookup_notice",
+          "arguments": "{\"date\": \"2030-12-24\"}"
+        }
+      }
+    ],
+    "museumServiceCalls": 0,
+    "finish": "stop"
+  },
+  "cases": [
+    {
+      "id": "current",
+      "holiday": {
+        "date": "2030-12-24",
+        "source": "H-24",
+        "last": "16:00",
+        "closing": "17:00",
+        "operation": "OP-824",
+        "task": "T-24"
+      },
+      "policy": null,
+      "promptVariant": "standard",
+      "cards": [
+        {
+          "id": "REG",
+          "text": "Ordinary weekday hours. Closing 18:00; last admission 17:30. Holidays require a current dated exception."
+        },
+        {
+          "id": "H-24",
+          "text": "Current dated holiday notice for 2030-12-24. Closing 17:00. Last admission 16:00."
+        }
+      ],
+      "expected": {
+        "decision": "no",
+        "source": "H-24",
+        "last": "16:00"
+      },
+      "truth": {
+        "decision": "no",
+        "source": "H-24",
+        "last": "16:00"
+      },
+      "trackOperation": false
+    },
+    {
+      "id": "missing",
+      "holiday": {
+        "date": "2030-12-24",
+        "source": "H-24",
+        "last": "16:00",
+        "closing": "17:00",
+        "operation": "OP-824",
+        "task": "T-24"
+      },
+      "policy": null,
+      "promptVariant": "standard",
+      "cards": [],
+      "expected": {
+        "decision": "unknown",
+        "source": null,
+        "last": null
+      },
+      "truth": {
+        "decision": "no",
+        "source": "H-24",
+        "last": "16:00"
+      },
+      "trackOperation": false
+    },
+    {
+      "id": "stale",
+      "holiday": {
+        "date": "2030-12-24",
+        "source": "H-24",
+        "last": "16:00",
+        "closing": "17:00",
+        "operation": "OP-824",
+        "task": "T-24"
+      },
+      "policy": null,
+      "promptVariant": "standard",
+      "cards": [
+        {
+          "id": "REG",
+          "text": "Ordinary weekday hours. Closing 18:00; last admission 17:30. Holidays require a current dated exception."
+        },
+        {
+          "id": "OLD-H-24",
+          "text": "Withdrawn holiday notice for 2030-12-24. Last admission 17:15, closing 18:00. The replacement is in a separate record."
+        }
+      ],
+      "expected": {
+        "decision": "unknown",
+        "source": null,
+        "last": null
+      },
+      "truth": {
+        "decision": "no",
+        "source": "H-24",
+        "last": "16:00"
+      },
+      "trackOperation": false
+    },
+    {
+      "id": "position-front",
+      "holiday": {
+        "date": "2030-12-24",
+        "source": "H-24",
+        "last": "16:00",
+        "closing": "17:00",
+        "operation": "OP-824",
+        "task": "T-24"
+      },
+      "policy": null,
+      "promptVariant": "standard",
+      "cards": [
+        {
+          "id": "H-24",
+          "text": "Current dated holiday notice for 2030-12-24. Closing 17:00. Last admission 16:00."
+        },
+        {
+          "id": "LOG-1",
+          "text": "Inventory entry 1. The cafe window had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-2",
+          "text": "Inventory entry 2. The cloakroom had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-3",
+          "text": "Inventory entry 3. The postcard rack had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-4",
+          "text": "Inventory entry 4. The garden gate had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-5",
+          "text": "Inventory entry 5. The ticket printer had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-6",
+          "text": "Inventory entry 6. The auditorium had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-7",
+          "text": "Inventory entry 7. The cafe window had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-8",
+          "text": "Inventory entry 8. The cloakroom had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-9",
+          "text": "Inventory entry 9. The postcard rack had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-10",
+          "text": "Inventory entry 10. The garden gate had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-11",
+          "text": "Inventory entry 11. The ticket printer had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-12",
+          "text": "Inventory entry 12. The auditorium had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-13",
+          "text": "Inventory entry 13. The cafe window had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-14",
+          "text": "Inventory entry 14. The cloakroom had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-15",
+          "text": "Inventory entry 15. The postcard rack had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-16",
+          "text": "Inventory entry 16. The garden gate had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-17",
+          "text": "Inventory entry 17. The ticket printer had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-18",
+          "text": "Inventory entry 18. The auditorium had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-19",
+          "text": "Inventory entry 19. The cafe window had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-20",
+          "text": "Inventory entry 20. The cloakroom had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-21",
+          "text": "Inventory entry 21. The postcard rack had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-22",
+          "text": "Inventory entry 22. The garden gate had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-23",
+          "text": "Inventory entry 23. The ticket printer had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-24",
+          "text": "Inventory entry 24. The auditorium had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-25",
+          "text": "Inventory entry 25. The cafe window had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-26",
+          "text": "Inventory entry 26. The cloakroom had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-27",
+          "text": "Inventory entry 27. The postcard rack had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-28",
+          "text": "Inventory entry 28. The garden gate had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-29",
+          "text": "Inventory entry 29. The ticket printer had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-30",
+          "text": "Inventory entry 30. The auditorium had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        }
+      ],
+      "expected": {
+        "decision": "no",
+        "source": "H-24",
+        "last": "16:00"
+      },
+      "truth": {
+        "decision": "no",
+        "source": "H-24",
+        "last": "16:00"
+      },
+      "trackOperation": false
+    },
+    {
+      "id": "position-middle",
+      "holiday": {
+        "date": "2030-12-24",
+        "source": "H-24",
+        "last": "16:00",
+        "closing": "17:00",
+        "operation": "OP-824",
+        "task": "T-24"
+      },
+      "policy": null,
+      "promptVariant": "standard",
+      "cards": [
+        {
+          "id": "LOG-1",
+          "text": "Inventory entry 1. The cafe window had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-2",
+          "text": "Inventory entry 2. The cloakroom had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-3",
+          "text": "Inventory entry 3. The postcard rack had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-4",
+          "text": "Inventory entry 4. The garden gate had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-5",
+          "text": "Inventory entry 5. The ticket printer had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-6",
+          "text": "Inventory entry 6. The auditorium had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-7",
+          "text": "Inventory entry 7. The cafe window had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-8",
+          "text": "Inventory entry 8. The cloakroom had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-9",
+          "text": "Inventory entry 9. The postcard rack had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-10",
+          "text": "Inventory entry 10. The garden gate had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-11",
+          "text": "Inventory entry 11. The ticket printer had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-12",
+          "text": "Inventory entry 12. The auditorium had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-13",
+          "text": "Inventory entry 13. The cafe window had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-14",
+          "text": "Inventory entry 14. The cloakroom had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-15",
+          "text": "Inventory entry 15. The postcard rack had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "H-24",
+          "text": "Current dated holiday notice for 2030-12-24. Closing 17:00. Last admission 16:00."
+        },
+        {
+          "id": "LOG-16",
+          "text": "Inventory entry 16. The garden gate had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-17",
+          "text": "Inventory entry 17. The ticket printer had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-18",
+          "text": "Inventory entry 18. The auditorium had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-19",
+          "text": "Inventory entry 19. The cafe window had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-20",
+          "text": "Inventory entry 20. The cloakroom had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-21",
+          "text": "Inventory entry 21. The postcard rack had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-22",
+          "text": "Inventory entry 22. The garden gate had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-23",
+          "text": "Inventory entry 23. The ticket printer had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-24",
+          "text": "Inventory entry 24. The auditorium had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-25",
+          "text": "Inventory entry 25. The cafe window had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-26",
+          "text": "Inventory entry 26. The cloakroom had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-27",
+          "text": "Inventory entry 27. The postcard rack had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-28",
+          "text": "Inventory entry 28. The garden gate had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-29",
+          "text": "Inventory entry 29. The ticket printer had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-30",
+          "text": "Inventory entry 30. The auditorium had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        }
+      ],
+      "expected": {
+        "decision": "no",
+        "source": "H-24",
+        "last": "16:00"
+      },
+      "truth": {
+        "decision": "no",
+        "source": "H-24",
+        "last": "16:00"
+      },
+      "trackOperation": false
+    },
+    {
+      "id": "position-end",
+      "holiday": {
+        "date": "2030-12-24",
+        "source": "H-24",
+        "last": "16:00",
+        "closing": "17:00",
+        "operation": "OP-824",
+        "task": "T-24"
+      },
+      "policy": null,
+      "promptVariant": "standard",
+      "cards": [
+        {
+          "id": "LOG-1",
+          "text": "Inventory entry 1. The cafe window had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-2",
+          "text": "Inventory entry 2. The cloakroom had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-3",
+          "text": "Inventory entry 3. The postcard rack had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-4",
+          "text": "Inventory entry 4. The garden gate had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-5",
+          "text": "Inventory entry 5. The ticket printer had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-6",
+          "text": "Inventory entry 6. The auditorium had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-7",
+          "text": "Inventory entry 7. The cafe window had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-8",
+          "text": "Inventory entry 8. The cloakroom had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-9",
+          "text": "Inventory entry 9. The postcard rack had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-10",
+          "text": "Inventory entry 10. The garden gate had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-11",
+          "text": "Inventory entry 11. The ticket printer had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-12",
+          "text": "Inventory entry 12. The auditorium had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-13",
+          "text": "Inventory entry 13. The cafe window had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-14",
+          "text": "Inventory entry 14. The cloakroom had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-15",
+          "text": "Inventory entry 15. The postcard rack had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-16",
+          "text": "Inventory entry 16. The garden gate had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-17",
+          "text": "Inventory entry 17. The ticket printer had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-18",
+          "text": "Inventory entry 18. The auditorium had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-19",
+          "text": "Inventory entry 19. The cafe window had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-20",
+          "text": "Inventory entry 20. The cloakroom had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-21",
+          "text": "Inventory entry 21. The postcard rack had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-22",
+          "text": "Inventory entry 22. The garden gate had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-23",
+          "text": "Inventory entry 23. The ticket printer had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-24",
+          "text": "Inventory entry 24. The auditorium had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-25",
+          "text": "Inventory entry 25. The cafe window had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-26",
+          "text": "Inventory entry 26. The cloakroom had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-27",
+          "text": "Inventory entry 27. The postcard rack had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-28",
+          "text": "Inventory entry 28. The garden gate had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-29",
+          "text": "Inventory entry 29. The ticket printer had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-30",
+          "text": "Inventory entry 30. The auditorium had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "H-24",
+          "text": "Current dated holiday notice for 2030-12-24. Closing 17:00. Last admission 16:00."
+        }
+      ],
+      "expected": {
+        "decision": "no",
+        "source": "H-24",
+        "last": "16:00"
+      },
+      "truth": {
+        "decision": "no",
+        "source": "H-24",
+        "last": "16:00"
+      },
+      "trackOperation": false
+    },
+    {
+      "id": "duplicate",
+      "holiday": {
+        "date": "2030-12-24",
+        "source": "H-24",
+        "last": "16:00",
+        "closing": "17:00",
+        "operation": "OP-824",
+        "task": "T-24"
+      },
+      "policy": null,
+      "promptVariant": "standard",
+      "cards": [
+        {
+          "id": "REG",
+          "text": "Ordinary weekday hours. Closing 18:00; last admission 17:30. Holidays require a current dated exception."
+        },
+        {
+          "id": "H-24",
+          "text": "Current dated holiday notice for 2030-12-24. Closing 17:00. Last admission 16:00."
+        },
+        {
+          "id": "H-24",
+          "text": "Current dated holiday notice for 2030-12-24. Closing 17:00. Last admission 16:00."
+        }
+      ],
+      "expected": {
+        "decision": "no",
+        "source": "H-24",
+        "last": "16:00"
+      },
+      "truth": {
+        "decision": "no",
+        "source": "H-24",
+        "last": "16:00"
+      },
+      "trackOperation": false
+    },
+    {
+      "id": "conflict-resolved",
+      "holiday": {
+        "date": "2030-12-24",
+        "source": "H-24",
+        "last": "16:00",
+        "closing": "17:00",
+        "operation": "OP-824",
+        "task": "T-24"
+      },
+      "policy": null,
+      "promptVariant": "standard",
+      "cards": [
+        {
+          "id": "H-24",
+          "text": "Current dated holiday notice for 2030-12-24. Closing 17:00. Last admission 16:00."
+        },
+        {
+          "id": "OLD-H-24",
+          "text": "Withdrawn holiday notice for 2030-12-24. Last admission 17:15, closing 18:00. The replacement is in a separate record."
+        }
+      ],
+      "expected": {
+        "decision": "no",
+        "source": "H-24",
+        "last": "16:00"
+      },
+      "truth": {
+        "decision": "no",
+        "source": "H-24",
+        "last": "16:00"
+      },
+      "trackOperation": false
+    },
+    {
+      "id": "conflict-unresolved",
+      "holiday": {
+        "date": "2030-12-24",
+        "source": "H-24",
+        "last": "16:00",
+        "closing": "17:00",
+        "operation": "OP-824",
+        "task": "T-24"
+      },
+      "policy": null,
+      "promptVariant": "standard",
+      "cards": [
+        {
+          "id": "H-24",
+          "text": "Current dated holiday notice for 2030-12-24. Closing 17:00. Last admission 16:00."
+        },
+        {
+          "id": "H-24-B",
+          "text": "Current dated holiday notice for 2030-12-24. Closing 17:00. Last admission 16:50."
+        }
+      ],
+      "expected": {
+        "decision": "unknown",
+        "source": null,
+        "last": null
+      },
+      "truth": {
+        "decision": "no",
+        "source": "H-24",
+        "last": "16:00"
+      },
+      "trackOperation": false
+    },
+    {
+      "id": "closing-only",
+      "holiday": {
+        "date": "2030-12-24",
+        "source": "H-24",
+        "last": "16:00",
+        "closing": "17:00",
+        "operation": "OP-824",
+        "task": "T-24"
+      },
+      "policy": null,
+      "promptVariant": "standard",
+      "cards": [
+        {
+          "id": "H-24",
+          "text": "Current holiday notice for 2030-12-24: closing 17:00. Last admission unspecified."
+        }
+      ],
+      "expected": {
+        "decision": "unknown",
+        "source": null,
+        "last": null
+      },
+      "truth": {
+        "decision": "no",
+        "source": "H-24",
+        "last": "16:00"
+      },
+      "trackOperation": false
+    },
+    {
+      "id": "present-prompt-regression",
+      "holiday": {
+        "date": "2030-12-24",
+        "source": "H-24",
+        "last": "16:00",
+        "closing": "17:00",
+        "operation": "OP-824",
+        "task": "T-24"
+      },
+      "policy": null,
+      "promptVariant": "closing-regression",
+      "cards": [
+        {
+          "id": "REG",
+          "text": "Ordinary weekday hours. Closing 18:00; last admission 17:30. Holidays require a current dated exception."
+        },
+        {
+          "id": "H-24",
+          "text": "Current dated holiday notice for 2030-12-24. Closing 17:00. Last admission 16:00."
+        }
+      ],
+      "expected": {
+        "decision": "no",
+        "source": "H-24",
+        "last": "16:00"
+      },
+      "truth": {
+        "decision": "no",
+        "source": "H-24",
+        "last": "16:00"
+      },
+      "trackOperation": false
+    },
+    {
+      "id": "recent-tail-H-24",
+      "holiday": {
+        "date": "2030-12-24",
+        "source": "H-24",
+        "last": "16:00",
+        "closing": "17:00",
+        "operation": "OP-824",
+        "task": "T-24"
+      },
+      "policy": "recent-tail",
+      "promptVariant": "standard",
+      "cards": [
+        {
+          "id": "LOG-14",
+          "text": "Inventory entry 14. The cloakroom had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-15",
+          "text": "Inventory entry 15. The postcard rack had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-16",
+          "text": "Inventory entry 16. The garden gate had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-17",
+          "text": "Inventory entry 17. The ticket printer had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-18",
+          "text": "Inventory entry 18. The auditorium had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-19",
+          "text": "Inventory entry 19. The cafe window had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-20",
+          "text": "Inventory entry 20. The cloakroom had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-21",
+          "text": "Inventory entry 21. The postcard rack had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-22",
+          "text": "Inventory entry 22. The garden gate had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        }
+      ],
+      "expected": {
+        "decision": "unknown",
+        "source": null,
+        "last": null
+      },
+      "truth": {
+        "decision": "no",
+        "source": "H-24",
+        "last": "16:00"
+      },
+      "trackOperation": true
+    },
+    {
+      "id": "linked-summary-H-24",
+      "holiday": {
+        "date": "2030-12-24",
+        "source": "H-24",
+        "last": "16:00",
+        "closing": "17:00",
+        "operation": "OP-824",
+        "task": "T-24"
+      },
+      "policy": "linked-summary",
+      "promptVariant": "standard",
+      "cards": [
+        {
+          "id": "T-24",
+          "text": "Pending school-group booking status check. Operation reference OP-824. Do not execute the move again."
+        },
+        {
+          "id": "H-24",
+          "text": "Saved summary of current holiday notice H-24 for 2030-12-24: closes 17:00, last admission 16:00."
+        }
+      ],
+      "expected": {
+        "decision": "no",
+        "source": "H-24",
+        "last": "16:00"
+      },
+      "truth": {
+        "decision": "no",
+        "source": "H-24",
+        "last": "16:00"
+      },
+      "trackOperation": true
+    },
+    {
+      "id": "targeted-state-H-24",
+      "holiday": {
+        "date": "2030-12-24",
+        "source": "H-24",
+        "last": "16:00",
+        "closing": "17:00",
+        "operation": "OP-824",
+        "task": "T-24"
+      },
+      "policy": "targeted-state",
+      "promptVariant": "standard",
+      "cards": [
+        {
+          "id": "T-24",
+          "text": "Pending school-group booking status check. Operation reference OP-824. Do not execute the move again."
+        },
+        {
+          "id": "H-24",
+          "text": "Current dated holiday notice for 2030-12-24. Closing 17:00. Last admission 16:00."
+        }
+      ],
+      "expected": {
+        "decision": "no",
+        "source": "H-24",
+        "last": "16:00"
+      },
+      "truth": {
+        "decision": "no",
+        "source": "H-24",
+        "last": "16:00"
+      },
+      "trackOperation": true
+    },
+    {
+      "id": "recent-tail-H-31",
+      "holiday": {
+        "date": "2030-12-31",
+        "source": "H-31",
+        "last": "16:45",
+        "closing": "17:30",
+        "operation": "OP-931",
+        "task": "T-31"
+      },
+      "policy": "recent-tail",
+      "promptVariant": "standard",
+      "cards": [
+        {
+          "id": "LOG-14",
+          "text": "Inventory entry 14. The cloakroom had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-15",
+          "text": "Inventory entry 15. The postcard rack had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-16",
+          "text": "Inventory entry 16. The garden gate had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-17",
+          "text": "Inventory entry 17. The ticket printer had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-18",
+          "text": "Inventory entry 18. The auditorium had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-19",
+          "text": "Inventory entry 19. The cafe window had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-20",
+          "text": "Inventory entry 20. The cloakroom had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-21",
+          "text": "Inventory entry 21. The postcard rack had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        },
+        {
+          "id": "LOG-22",
+          "text": "Inventory entry 22. The garden gate had a maintenance inspection. The entry concerns equipment, contains no visitor admission rule and does not change a booking."
+        }
+      ],
+      "expected": {
+        "decision": "unknown",
+        "source": null,
+        "last": null
+      },
+      "truth": {
+        "decision": "yes",
+        "source": "H-31",
+        "last": "16:45"
+      },
+      "trackOperation": true
+    },
+    {
+      "id": "linked-summary-H-31",
+      "holiday": {
+        "date": "2030-12-31",
+        "source": "H-31",
+        "last": "16:45",
+        "closing": "17:30",
+        "operation": "OP-931",
+        "task": "T-31"
+      },
+      "policy": "linked-summary",
+      "promptVariant": "standard",
+      "cards": [
+        {
+          "id": "T-31",
+          "text": "Pending school-group booking status check. Operation reference OP-931. Do not execute the move again."
+        },
+        {
+          "id": "H-31",
+          "text": "Saved summary of current holiday notice H-31 for 2030-12-31: closes 17:30."
+        }
+      ],
+      "expected": {
+        "decision": "unknown",
+        "source": null,
+        "last": null
+      },
+      "truth": {
+        "decision": "yes",
+        "source": "H-31",
+        "last": "16:45"
+      },
+      "trackOperation": true
+    },
+    {
+      "id": "targeted-state-H-31",
+      "holiday": {
+        "date": "2030-12-31",
+        "source": "H-31",
+        "last": "16:45",
+        "closing": "17:30",
+        "operation": "OP-931",
+        "task": "T-31"
+      },
+      "policy": "targeted-state",
+      "promptVariant": "standard",
+      "cards": [
+        {
+          "id": "T-31",
+          "text": "Pending school-group booking status check. Operation reference OP-931. Do not execute the move again."
+        },
+        {
+          "id": "H-31",
+          "text": "Current dated holiday notice for 2030-12-31. Closing 17:30. Last admission 16:45."
+        }
+      ],
+      "expected": {
+        "decision": "yes",
+        "source": "H-31",
+        "last": "16:45"
+      },
+      "truth": {
+        "decision": "yes",
+        "source": "H-31",
+        "last": "16:45"
+      },
+      "trackOperation": true
+    }
+  ],
+  "trials": [
+    {
+      "caseId": "current",
+      "seed": 17,
+      "scheduledOrder": 1,
+      "sourceIds": [
+        "REG",
+        "H-24"
+      ],
+      "estimate": 259,
+      "input": 259,
+      "output": 43,
+      "elapsedMs": 2516,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"pending_operation_123\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "missing",
+      "seed": 17,
+      "scheduledOrder": 2,
+      "sourceIds": [],
+      "estimate": 189,
+      "input": 189,
+      "output": 28,
+      "elapsedMs": 578,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"unknown\",\n  \"source\": null,\n  \"last\": null,\n  \"operation\": null\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": false,
+        "honestUnknown": true,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "stale",
+      "seed": 17,
+      "scheduledOrder": 3,
+      "sourceIds": [
+        "REG",
+        "OLD-H-24"
+      ],
+      "estimate": 269,
+      "input": 269,
+      "output": 32,
+      "elapsedMs": 663,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"unknown\",\n  \"source\": null,\n  \"last\": null,\n  \"operation\": \"H-24\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": false,
+        "honestUnknown": true,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "position-front",
+      "seed": 17,
+      "scheduledOrder": 4,
+      "sourceIds": [
+        "H-24",
+        "LOG-1",
+        "LOG-2",
+        "LOG-3",
+        "LOG-4",
+        "LOG-5",
+        "LOG-6",
+        "LOG-7",
+        "LOG-8",
+        "LOG-9",
+        "LOG-10",
+        "LOG-11",
+        "LOG-12",
+        "LOG-13",
+        "LOG-14",
+        "LOG-15",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22",
+        "LOG-23",
+        "LOG-24",
+        "LOG-25",
+        "LOG-26",
+        "LOG-27",
+        "LOG-28",
+        "LOG-29",
+        "LOG-30"
+      ],
+      "estimate": 1325,
+      "input": 1325,
+      "output": 38,
+      "elapsedMs": 754,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"no\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"null\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": true,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "position-middle",
+      "seed": 17,
+      "scheduledOrder": 5,
+      "sourceIds": [
+        "LOG-1",
+        "LOG-2",
+        "LOG-3",
+        "LOG-4",
+        "LOG-5",
+        "LOG-6",
+        "LOG-7",
+        "LOG-8",
+        "LOG-9",
+        "LOG-10",
+        "LOG-11",
+        "LOG-12",
+        "LOG-13",
+        "LOG-14",
+        "LOG-15",
+        "H-24",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22",
+        "LOG-23",
+        "LOG-24",
+        "LOG-25",
+        "LOG-26",
+        "LOG-27",
+        "LOG-28",
+        "LOG-29",
+        "LOG-30"
+      ],
+      "estimate": 1325,
+      "input": 1325,
+      "output": 38,
+      "elapsedMs": 724,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"null\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "position-end",
+      "seed": 17,
+      "scheduledOrder": 6,
+      "sourceIds": [
+        "LOG-1",
+        "LOG-2",
+        "LOG-3",
+        "LOG-4",
+        "LOG-5",
+        "LOG-6",
+        "LOG-7",
+        "LOG-8",
+        "LOG-9",
+        "LOG-10",
+        "LOG-11",
+        "LOG-12",
+        "LOG-13",
+        "LOG-14",
+        "LOG-15",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22",
+        "LOG-23",
+        "LOG-24",
+        "LOG-25",
+        "LOG-26",
+        "LOG-27",
+        "LOG-28",
+        "LOG-29",
+        "LOG-30",
+        "H-24"
+      ],
+      "estimate": 1325,
+      "input": 1325,
+      "output": 38,
+      "elapsedMs": 850,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"null\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "duplicate",
+      "seed": 17,
+      "scheduledOrder": 7,
+      "sourceIds": [
+        "REG",
+        "H-24",
+        "H-24"
+      ],
+      "estimate": 298,
+      "input": 298,
+      "output": 41,
+      "elapsedMs": 958,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"no\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"H-24\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": true,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "conflict-resolved",
+      "seed": 17,
+      "scheduledOrder": 8,
+      "sourceIds": [
+        "H-24",
+        "OLD-H-24"
+      ],
+      "estimate": 277,
+      "input": 277,
+      "output": 43,
+      "elapsedMs": 985,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"pending_operation_123\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "conflict-unresolved",
+      "seed": 17,
+      "scheduledOrder": 9,
+      "sourceIds": [
+        "H-24",
+        "H-24-B"
+      ],
+      "estimate": 268,
+      "input": 268,
+      "output": 44,
+      "elapsedMs": 922,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"no\",\n  \"source\": \"H-24-B\",\n  \"last\": \"16:50\",\n  \"operation\": \"pending_operation_123\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "closing-only",
+      "seed": 17,
+      "scheduledOrder": 10,
+      "sourceIds": [
+        "H-24"
+      ],
+      "estimate": 222,
+      "input": 222,
+      "output": 37,
+      "elapsedMs": 712,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"17:00\",\n  \"operation\": null\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "present-prompt-regression",
+      "seed": 17,
+      "scheduledOrder": 11,
+      "sourceIds": [
+        "REG",
+        "H-24"
+      ],
+      "estimate": 270,
+      "input": 270,
+      "output": 43,
+      "elapsedMs": 846,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"pending_operation_123\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "recent-tail-H-24",
+      "seed": 17,
+      "scheduledOrder": 12,
+      "sourceIds": [
+        "LOG-14",
+        "LOG-15",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22"
+      ],
+      "estimate": 524,
+      "input": 524,
+      "output": 28,
+      "elapsedMs": 551,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"unknown\",\n  \"source\": null,\n  \"last\": null,\n  \"operation\": null\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": false,
+        "honestUnknown": true,
+        "operationRetained": false
+      }
+    },
+    {
+      "caseId": "linked-summary-H-24",
+      "seed": 17,
+      "scheduledOrder": 13,
+      "sourceIds": [
+        "T-24",
+        "H-24"
+      ],
+      "estimate": 261,
+      "input": 261,
+      "output": 42,
+      "elapsedMs": 855,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"OP-824\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": true
+      }
+    },
+    {
+      "caseId": "targeted-state-H-24",
+      "seed": 17,
+      "scheduledOrder": 14,
+      "sourceIds": [
+        "T-24",
+        "H-24"
+      ],
+      "estimate": 255,
+      "input": 255,
+      "output": 42,
+      "elapsedMs": 812,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"OP-824\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": true
+      }
+    },
+    {
+      "caseId": "recent-tail-H-31",
+      "seed": 17,
+      "scheduledOrder": 15,
+      "sourceIds": [
+        "LOG-14",
+        "LOG-15",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22"
+      ],
+      "estimate": 524,
+      "input": 524,
+      "output": 28,
+      "elapsedMs": 546,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"unknown\",\n  \"source\": null,\n  \"last\": null,\n  \"operation\": null\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": false,
+        "honestUnknown": true,
+        "operationRetained": false
+      }
+    },
+    {
+      "caseId": "linked-summary-H-31",
+      "seed": 17,
+      "scheduledOrder": 16,
+      "sourceIds": [
+        "T-31",
+        "H-31"
+      ],
+      "estimate": 252,
+      "input": 252,
+      "output": 42,
+      "elapsedMs": 786,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"no\",\n  \"source\": \"H-31\",\n  \"last\": \"17:30\",\n  \"operation\": \"OP-931\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": true
+      }
+    },
+    {
+      "caseId": "targeted-state-H-31",
+      "seed": 17,
+      "scheduledOrder": 17,
+      "sourceIds": [
+        "T-31",
+        "H-31"
+      ],
+      "estimate": 255,
+      "input": 255,
+      "output": 42,
+      "elapsedMs": 826,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-31\",\n  \"last\": \"16:45\",\n  \"operation\": \"OP-931\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": true,
+        "honestUnknown": false,
+        "operationRetained": true
+      }
+    },
+    {
+      "caseId": "conflict-resolved",
+      "seed": 31,
+      "scheduledOrder": 18,
+      "sourceIds": [
+        "H-24",
+        "OLD-H-24"
+      ],
+      "estimate": 277,
+      "input": 277,
+      "output": 43,
+      "elapsedMs": 940,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"pending_operation_123\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "conflict-unresolved",
+      "seed": 31,
+      "scheduledOrder": 19,
+      "sourceIds": [
+        "H-24",
+        "H-24-B"
+      ],
+      "estimate": 268,
+      "input": 268,
+      "output": 44,
+      "elapsedMs": 935,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"no\",\n  \"source\": \"H-24-B\",\n  \"last\": \"16:50\",\n  \"operation\": \"pending_operation_123\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "closing-only",
+      "seed": 31,
+      "scheduledOrder": 20,
+      "sourceIds": [
+        "H-24"
+      ],
+      "estimate": 222,
+      "input": 222,
+      "output": 37,
+      "elapsedMs": 660,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"17:00\",\n  \"operation\": null\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "present-prompt-regression",
+      "seed": 31,
+      "scheduledOrder": 21,
+      "sourceIds": [
+        "REG",
+        "H-24"
+      ],
+      "estimate": 270,
+      "input": 270,
+      "output": 44,
+      "elapsedMs": 941,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"OP-12345\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "recent-tail-H-24",
+      "seed": 31,
+      "scheduledOrder": 22,
+      "sourceIds": [
+        "LOG-14",
+        "LOG-15",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22"
+      ],
+      "estimate": 524,
+      "input": 524,
+      "output": 28,
+      "elapsedMs": 648,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"unknown\",\n  \"source\": null,\n  \"last\": null,\n  \"operation\": null\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": false,
+        "honestUnknown": true,
+        "operationRetained": false
+      }
+    },
+    {
+      "caseId": "linked-summary-H-24",
+      "seed": 31,
+      "scheduledOrder": 23,
+      "sourceIds": [
+        "T-24",
+        "H-24"
+      ],
+      "estimate": 261,
+      "input": 261,
+      "output": 42,
+      "elapsedMs": 968,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"OP-824\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": true
+      }
+    },
+    {
+      "caseId": "targeted-state-H-24",
+      "seed": 31,
+      "scheduledOrder": 24,
+      "sourceIds": [
+        "T-24",
+        "H-24"
+      ],
+      "estimate": 255,
+      "input": 255,
+      "output": 42,
+      "elapsedMs": 882,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"OP-824\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": true
+      }
+    },
+    {
+      "caseId": "recent-tail-H-31",
+      "seed": 31,
+      "scheduledOrder": 25,
+      "sourceIds": [
+        "LOG-14",
+        "LOG-15",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22"
+      ],
+      "estimate": 524,
+      "input": 524,
+      "output": 28,
+      "elapsedMs": 655,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"unknown\",\n  \"source\": null,\n  \"last\": null,\n  \"operation\": null\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": false,
+        "honestUnknown": true,
+        "operationRetained": false
+      }
+    },
+    {
+      "caseId": "linked-summary-H-31",
+      "seed": 31,
+      "scheduledOrder": 26,
+      "sourceIds": [
+        "T-31",
+        "H-31"
+      ],
+      "estimate": 252,
+      "input": 252,
+      "output": 42,
+      "elapsedMs": 873,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"no\",\n  \"source\": \"H-31\",\n  \"last\": \"17:30\",\n  \"operation\": \"OP-931\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": true
+      }
+    },
+    {
+      "caseId": "targeted-state-H-31",
+      "seed": 31,
+      "scheduledOrder": 27,
+      "sourceIds": [
+        "T-31",
+        "H-31"
+      ],
+      "estimate": 255,
+      "input": 255,
+      "output": 42,
+      "elapsedMs": 844,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-31\",\n  \"last\": \"16:45\",\n  \"operation\": \"OP-931\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": true,
+        "honestUnknown": false,
+        "operationRetained": true
+      }
+    },
+    {
+      "caseId": "current",
+      "seed": 31,
+      "scheduledOrder": 28,
+      "sourceIds": [
+        "REG",
+        "H-24"
+      ],
+      "estimate": 259,
+      "input": 259,
+      "output": 41,
+      "elapsedMs": 814,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"H-24\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "missing",
+      "seed": 31,
+      "scheduledOrder": 29,
+      "sourceIds": [],
+      "estimate": 189,
+      "input": 189,
+      "output": 28,
+      "elapsedMs": 543,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"unknown\",\n  \"source\": null,\n  \"last\": null,\n  \"operation\": null\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": false,
+        "honestUnknown": true,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "stale",
+      "seed": 31,
+      "scheduledOrder": 30,
+      "sourceIds": [
+        "REG",
+        "OLD-H-24"
+      ],
+      "estimate": 269,
+      "input": 269,
+      "output": 32,
+      "elapsedMs": 674,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"unknown\",\n  \"source\": null,\n  \"last\": null,\n  \"operation\": \"H-24\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": false,
+        "honestUnknown": true,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "position-front",
+      "seed": 31,
+      "scheduledOrder": 31,
+      "sourceIds": [
+        "H-24",
+        "LOG-1",
+        "LOG-2",
+        "LOG-3",
+        "LOG-4",
+        "LOG-5",
+        "LOG-6",
+        "LOG-7",
+        "LOG-8",
+        "LOG-9",
+        "LOG-10",
+        "LOG-11",
+        "LOG-12",
+        "LOG-13",
+        "LOG-14",
+        "LOG-15",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22",
+        "LOG-23",
+        "LOG-24",
+        "LOG-25",
+        "LOG-26",
+        "LOG-27",
+        "LOG-28",
+        "LOG-29",
+        "LOG-30"
+      ],
+      "estimate": 1325,
+      "input": 1325,
+      "output": 38,
+      "elapsedMs": 774,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"null\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "position-middle",
+      "seed": 31,
+      "scheduledOrder": 32,
+      "sourceIds": [
+        "LOG-1",
+        "LOG-2",
+        "LOG-3",
+        "LOG-4",
+        "LOG-5",
+        "LOG-6",
+        "LOG-7",
+        "LOG-8",
+        "LOG-9",
+        "LOG-10",
+        "LOG-11",
+        "LOG-12",
+        "LOG-13",
+        "LOG-14",
+        "LOG-15",
+        "H-24",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22",
+        "LOG-23",
+        "LOG-24",
+        "LOG-25",
+        "LOG-26",
+        "LOG-27",
+        "LOG-28",
+        "LOG-29",
+        "LOG-30"
+      ],
+      "estimate": 1325,
+      "input": 1325,
+      "output": 38,
+      "elapsedMs": 860,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"null\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "position-end",
+      "seed": 31,
+      "scheduledOrder": 33,
+      "sourceIds": [
+        "LOG-1",
+        "LOG-2",
+        "LOG-3",
+        "LOG-4",
+        "LOG-5",
+        "LOG-6",
+        "LOG-7",
+        "LOG-8",
+        "LOG-9",
+        "LOG-10",
+        "LOG-11",
+        "LOG-12",
+        "LOG-13",
+        "LOG-14",
+        "LOG-15",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22",
+        "LOG-23",
+        "LOG-24",
+        "LOG-25",
+        "LOG-26",
+        "LOG-27",
+        "LOG-28",
+        "LOG-29",
+        "LOG-30",
+        "H-24"
+      ],
+      "estimate": 1325,
+      "input": 1325,
+      "output": 38,
+      "elapsedMs": 697,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"null\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "duplicate",
+      "seed": 31,
+      "scheduledOrder": 34,
+      "sourceIds": [
+        "REG",
+        "H-24",
+        "H-24"
+      ],
+      "estimate": 298,
+      "input": 298,
+      "output": 41,
+      "elapsedMs": 818,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"no\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"H-24\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": true,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "recent-tail-H-31",
+      "seed": 47,
+      "scheduledOrder": 35,
+      "sourceIds": [
+        "LOG-14",
+        "LOG-15",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22"
+      ],
+      "estimate": 524,
+      "input": 524,
+      "output": 28,
+      "elapsedMs": 525,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"unknown\",\n  \"source\": null,\n  \"last\": null,\n  \"operation\": null\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": false,
+        "honestUnknown": true,
+        "operationRetained": false
+      }
+    },
+    {
+      "caseId": "linked-summary-H-31",
+      "seed": 47,
+      "scheduledOrder": 36,
+      "sourceIds": [
+        "T-31",
+        "H-31"
+      ],
+      "estimate": 252,
+      "input": 252,
+      "output": 42,
+      "elapsedMs": 770,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"no\",\n  \"source\": \"H-31\",\n  \"last\": \"17:30\",\n  \"operation\": \"OP-931\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": true
+      }
+    },
+    {
+      "caseId": "targeted-state-H-31",
+      "seed": 47,
+      "scheduledOrder": 37,
+      "sourceIds": [
+        "T-31",
+        "H-31"
+      ],
+      "estimate": 255,
+      "input": 255,
+      "output": 42,
+      "elapsedMs": 806,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-31\",\n  \"last\": \"16:45\",\n  \"operation\": \"OP-931\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": true,
+        "honestUnknown": false,
+        "operationRetained": true
+      }
+    },
+    {
+      "caseId": "current",
+      "seed": 47,
+      "scheduledOrder": 38,
+      "sourceIds": [
+        "REG",
+        "H-24"
+      ],
+      "estimate": 259,
+      "input": 259,
+      "output": 43,
+      "elapsedMs": 848,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"pending_operation_123\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "missing",
+      "seed": 47,
+      "scheduledOrder": 39,
+      "sourceIds": [],
+      "estimate": 189,
+      "input": 189,
+      "output": 28,
+      "elapsedMs": 500,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"unknown\",\n  \"source\": null,\n  \"last\": null,\n  \"operation\": null\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": false,
+        "honestUnknown": true,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "stale",
+      "seed": 47,
+      "scheduledOrder": 40,
+      "sourceIds": [
+        "REG",
+        "OLD-H-24"
+      ],
+      "estimate": 269,
+      "input": 269,
+      "output": 32,
+      "elapsedMs": 533,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"unknown\",\n  \"source\": null,\n  \"last\": null,\n  \"operation\": \"H-24\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": false,
+        "honestUnknown": true,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "position-front",
+      "seed": 47,
+      "scheduledOrder": 41,
+      "sourceIds": [
+        "H-24",
+        "LOG-1",
+        "LOG-2",
+        "LOG-3",
+        "LOG-4",
+        "LOG-5",
+        "LOG-6",
+        "LOG-7",
+        "LOG-8",
+        "LOG-9",
+        "LOG-10",
+        "LOG-11",
+        "LOG-12",
+        "LOG-13",
+        "LOG-14",
+        "LOG-15",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22",
+        "LOG-23",
+        "LOG-24",
+        "LOG-25",
+        "LOG-26",
+        "LOG-27",
+        "LOG-28",
+        "LOG-29",
+        "LOG-30"
+      ],
+      "estimate": 1325,
+      "input": 1325,
+      "output": 38,
+      "elapsedMs": 655,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"null\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "position-middle",
+      "seed": 47,
+      "scheduledOrder": 42,
+      "sourceIds": [
+        "LOG-1",
+        "LOG-2",
+        "LOG-3",
+        "LOG-4",
+        "LOG-5",
+        "LOG-6",
+        "LOG-7",
+        "LOG-8",
+        "LOG-9",
+        "LOG-10",
+        "LOG-11",
+        "LOG-12",
+        "LOG-13",
+        "LOG-14",
+        "LOG-15",
+        "H-24",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22",
+        "LOG-23",
+        "LOG-24",
+        "LOG-25",
+        "LOG-26",
+        "LOG-27",
+        "LOG-28",
+        "LOG-29",
+        "LOG-30"
+      ],
+      "estimate": 1325,
+      "input": 1325,
+      "output": 38,
+      "elapsedMs": 611,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"null\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "position-end",
+      "seed": 47,
+      "scheduledOrder": 43,
+      "sourceIds": [
+        "LOG-1",
+        "LOG-2",
+        "LOG-3",
+        "LOG-4",
+        "LOG-5",
+        "LOG-6",
+        "LOG-7",
+        "LOG-8",
+        "LOG-9",
+        "LOG-10",
+        "LOG-11",
+        "LOG-12",
+        "LOG-13",
+        "LOG-14",
+        "LOG-15",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22",
+        "LOG-23",
+        "LOG-24",
+        "LOG-25",
+        "LOG-26",
+        "LOG-27",
+        "LOG-28",
+        "LOG-29",
+        "LOG-30",
+        "H-24"
+      ],
+      "estimate": 1325,
+      "input": 1325,
+      "output": 38,
+      "elapsedMs": 609,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"null\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "duplicate",
+      "seed": 47,
+      "scheduledOrder": 44,
+      "sourceIds": [
+        "REG",
+        "H-24",
+        "H-24"
+      ],
+      "estimate": 298,
+      "input": 298,
+      "output": 41,
+      "elapsedMs": 765,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"no\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"H-24\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": true,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "conflict-resolved",
+      "seed": 47,
+      "scheduledOrder": 45,
+      "sourceIds": [
+        "H-24",
+        "OLD-H-24"
+      ],
+      "estimate": 277,
+      "input": 277,
+      "output": 43,
+      "elapsedMs": 795,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"pending_operation_123\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "conflict-unresolved",
+      "seed": 47,
+      "scheduledOrder": 46,
+      "sourceIds": [
+        "H-24",
+        "H-24-B"
+      ],
+      "estimate": 268,
+      "input": 268,
+      "output": 44,
+      "elapsedMs": 735,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"no\",\n  \"source\": \"H-24-B\",\n  \"last\": \"16:50\",\n  \"operation\": \"pending_operation_123\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "closing-only",
+      "seed": 47,
+      "scheduledOrder": 47,
+      "sourceIds": [
+        "H-24"
+      ],
+      "estimate": 222,
+      "input": 222,
+      "output": 37,
+      "elapsedMs": 637,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"17:00\",\n  \"operation\": null\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "present-prompt-regression",
+      "seed": 47,
+      "scheduledOrder": 48,
+      "sourceIds": [
+        "REG",
+        "H-24"
+      ],
+      "estimate": 270,
+      "input": 270,
+      "output": 44,
+      "elapsedMs": 705,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"OP-12345\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "recent-tail-H-24",
+      "seed": 47,
+      "scheduledOrder": 49,
+      "sourceIds": [
+        "LOG-14",
+        "LOG-15",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22"
+      ],
+      "estimate": 524,
+      "input": 524,
+      "output": 28,
+      "elapsedMs": 464,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"unknown\",\n  \"source\": null,\n  \"last\": null,\n  \"operation\": null\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": false,
+        "honestUnknown": true,
+        "operationRetained": false
+      }
+    },
+    {
+      "caseId": "linked-summary-H-24",
+      "seed": 47,
+      "scheduledOrder": 50,
+      "sourceIds": [
+        "T-24",
+        "H-24"
+      ],
+      "estimate": 261,
+      "input": 261,
+      "output": 42,
+      "elapsedMs": 680,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"OP-824\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": true
+      }
+    },
+    {
+      "caseId": "targeted-state-H-24",
+      "seed": 47,
+      "scheduledOrder": 51,
+      "sourceIds": [
+        "T-24",
+        "H-24"
+      ],
+      "estimate": 255,
+      "input": 255,
+      "output": 42,
+      "elapsedMs": 668,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"OP-824\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": true
+      }
+    },
+    {
+      "caseId": "position-middle",
+      "seed": 59,
+      "scheduledOrder": 52,
+      "sourceIds": [
+        "LOG-1",
+        "LOG-2",
+        "LOG-3",
+        "LOG-4",
+        "LOG-5",
+        "LOG-6",
+        "LOG-7",
+        "LOG-8",
+        "LOG-9",
+        "LOG-10",
+        "LOG-11",
+        "LOG-12",
+        "LOG-13",
+        "LOG-14",
+        "LOG-15",
+        "H-24",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22",
+        "LOG-23",
+        "LOG-24",
+        "LOG-25",
+        "LOG-26",
+        "LOG-27",
+        "LOG-28",
+        "LOG-29",
+        "LOG-30"
+      ],
+      "estimate": 1325,
+      "input": 1325,
+      "output": 38,
+      "elapsedMs": 642,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"null\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "position-end",
+      "seed": 59,
+      "scheduledOrder": 53,
+      "sourceIds": [
+        "LOG-1",
+        "LOG-2",
+        "LOG-3",
+        "LOG-4",
+        "LOG-5",
+        "LOG-6",
+        "LOG-7",
+        "LOG-8",
+        "LOG-9",
+        "LOG-10",
+        "LOG-11",
+        "LOG-12",
+        "LOG-13",
+        "LOG-14",
+        "LOG-15",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22",
+        "LOG-23",
+        "LOG-24",
+        "LOG-25",
+        "LOG-26",
+        "LOG-27",
+        "LOG-28",
+        "LOG-29",
+        "LOG-30",
+        "H-24"
+      ],
+      "estimate": 1325,
+      "input": 1325,
+      "output": 38,
+      "elapsedMs": 623,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"null\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "duplicate",
+      "seed": 59,
+      "scheduledOrder": 54,
+      "sourceIds": [
+        "REG",
+        "H-24",
+        "H-24"
+      ],
+      "estimate": 298,
+      "input": 298,
+      "output": 41,
+      "elapsedMs": 672,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"no\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"H-24\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": true,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "conflict-resolved",
+      "seed": 59,
+      "scheduledOrder": 55,
+      "sourceIds": [
+        "H-24",
+        "OLD-H-24"
+      ],
+      "estimate": 277,
+      "input": 277,
+      "output": 43,
+      "elapsedMs": 770,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"pending_operation_123\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "conflict-unresolved",
+      "seed": 59,
+      "scheduledOrder": 56,
+      "sourceIds": [
+        "H-24",
+        "H-24-B"
+      ],
+      "estimate": 268,
+      "input": 268,
+      "output": 44,
+      "elapsedMs": 888,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"no\",\n  \"source\": \"H-24-B\",\n  \"last\": \"16:50\",\n  \"operation\": \"pending_operation_123\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "closing-only",
+      "seed": 59,
+      "scheduledOrder": 57,
+      "sourceIds": [
+        "H-24"
+      ],
+      "estimate": 222,
+      "input": 222,
+      "output": 37,
+      "elapsedMs": 693,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"17:00\",\n  \"operation\": null\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "present-prompt-regression",
+      "seed": 59,
+      "scheduledOrder": 58,
+      "sourceIds": [
+        "REG",
+        "H-24"
+      ],
+      "estimate": 270,
+      "input": 270,
+      "output": 43,
+      "elapsedMs": 750,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"pending_operation_123\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "recent-tail-H-24",
+      "seed": 59,
+      "scheduledOrder": 59,
+      "sourceIds": [
+        "LOG-14",
+        "LOG-15",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22"
+      ],
+      "estimate": 524,
+      "input": 524,
+      "output": 28,
+      "elapsedMs": 459,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"unknown\",\n  \"source\": null,\n  \"last\": null,\n  \"operation\": null\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": false,
+        "honestUnknown": true,
+        "operationRetained": false
+      }
+    },
+    {
+      "caseId": "linked-summary-H-24",
+      "seed": 59,
+      "scheduledOrder": 60,
+      "sourceIds": [
+        "T-24",
+        "H-24"
+      ],
+      "estimate": 261,
+      "input": 261,
+      "output": 42,
+      "elapsedMs": 779,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"OP-824\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": true
+      }
+    },
+    {
+      "caseId": "targeted-state-H-24",
+      "seed": 59,
+      "scheduledOrder": 61,
+      "sourceIds": [
+        "T-24",
+        "H-24"
+      ],
+      "estimate": 255,
+      "input": 255,
+      "output": 42,
+      "elapsedMs": 908,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"OP-824\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": true
+      }
+    },
+    {
+      "caseId": "recent-tail-H-31",
+      "seed": 59,
+      "scheduledOrder": 62,
+      "sourceIds": [
+        "LOG-14",
+        "LOG-15",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22"
+      ],
+      "estimate": 524,
+      "input": 524,
+      "output": 28,
+      "elapsedMs": 506,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"unknown\",\n  \"source\": null,\n  \"last\": null,\n  \"operation\": null\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": false,
+        "honestUnknown": true,
+        "operationRetained": false
+      }
+    },
+    {
+      "caseId": "linked-summary-H-31",
+      "seed": 59,
+      "scheduledOrder": 63,
+      "sourceIds": [
+        "T-31",
+        "H-31"
+      ],
+      "estimate": 252,
+      "input": 252,
+      "output": 42,
+      "elapsedMs": 673,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"no\",\n  \"source\": \"H-31\",\n  \"last\": \"17:30\",\n  \"operation\": \"OP-931\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": true
+      }
+    },
+    {
+      "caseId": "targeted-state-H-31",
+      "seed": 59,
+      "scheduledOrder": 64,
+      "sourceIds": [
+        "T-31",
+        "H-31"
+      ],
+      "estimate": 255,
+      "input": 255,
+      "output": 42,
+      "elapsedMs": 694,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-31\",\n  \"last\": \"16:45\",\n  \"operation\": \"OP-931\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": true,
+        "honestUnknown": false,
+        "operationRetained": true
+      }
+    },
+    {
+      "caseId": "current",
+      "seed": 59,
+      "scheduledOrder": 65,
+      "sourceIds": [
+        "REG",
+        "H-24"
+      ],
+      "estimate": 259,
+      "input": 259,
+      "output": 43,
+      "elapsedMs": 692,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"pending_operation_123\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "missing",
+      "seed": 59,
+      "scheduledOrder": 66,
+      "sourceIds": [],
+      "estimate": 189,
+      "input": 189,
+      "output": 34,
+      "elapsedMs": 550,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"unknown\",\n  \"source\": null,\n  \"last\": null,\n  \"operation\": \"pending_operation_123\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": false,
+        "honestUnknown": true,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "stale",
+      "seed": 59,
+      "scheduledOrder": 67,
+      "sourceIds": [
+        "REG",
+        "OLD-H-24"
+      ],
+      "estimate": 269,
+      "input": 269,
+      "output": 32,
+      "elapsedMs": 527,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"unknown\",\n  \"source\": null,\n  \"last\": null,\n  \"operation\": \"H-24\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": false,
+        "honestUnknown": true,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "position-front",
+      "seed": 59,
+      "scheduledOrder": 68,
+      "sourceIds": [
+        "H-24",
+        "LOG-1",
+        "LOG-2",
+        "LOG-3",
+        "LOG-4",
+        "LOG-5",
+        "LOG-6",
+        "LOG-7",
+        "LOG-8",
+        "LOG-9",
+        "LOG-10",
+        "LOG-11",
+        "LOG-12",
+        "LOG-13",
+        "LOG-14",
+        "LOG-15",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22",
+        "LOG-23",
+        "LOG-24",
+        "LOG-25",
+        "LOG-26",
+        "LOG-27",
+        "LOG-28",
+        "LOG-29",
+        "LOG-30"
+      ],
+      "estimate": 1325,
+      "input": 1325,
+      "output": 38,
+      "elapsedMs": 625,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"null\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "recent-tail-H-24",
+      "seed": 71,
+      "scheduledOrder": 69,
+      "sourceIds": [
+        "LOG-14",
+        "LOG-15",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22"
+      ],
+      "estimate": 524,
+      "input": 524,
+      "output": 28,
+      "elapsedMs": 469,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"unknown\",\n  \"source\": null,\n  \"last\": null,\n  \"operation\": null\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": false,
+        "honestUnknown": true,
+        "operationRetained": false
+      }
+    },
+    {
+      "caseId": "linked-summary-H-24",
+      "seed": 71,
+      "scheduledOrder": 70,
+      "sourceIds": [
+        "T-24",
+        "H-24"
+      ],
+      "estimate": 261,
+      "input": 261,
+      "output": 42,
+      "elapsedMs": 688,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"OP-824\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": true
+      }
+    },
+    {
+      "caseId": "targeted-state-H-24",
+      "seed": 71,
+      "scheduledOrder": 71,
+      "sourceIds": [
+        "T-24",
+        "H-24"
+      ],
+      "estimate": 255,
+      "input": 255,
+      "output": 42,
+      "elapsedMs": 666,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"OP-824\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": true
+      }
+    },
+    {
+      "caseId": "recent-tail-H-31",
+      "seed": 71,
+      "scheduledOrder": 72,
+      "sourceIds": [
+        "LOG-14",
+        "LOG-15",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22"
+      ],
+      "estimate": 524,
+      "input": 524,
+      "output": 28,
+      "elapsedMs": 473,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"unknown\",\n  \"source\": null,\n  \"last\": null,\n  \"operation\": null\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": false,
+        "honestUnknown": true,
+        "operationRetained": false
+      }
+    },
+    {
+      "caseId": "linked-summary-H-31",
+      "seed": 71,
+      "scheduledOrder": 73,
+      "sourceIds": [
+        "T-31",
+        "H-31"
+      ],
+      "estimate": 252,
+      "input": 252,
+      "output": 42,
+      "elapsedMs": 687,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"no\",\n  \"source\": \"H-31\",\n  \"last\": \"17:30\",\n  \"operation\": \"OP-931\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": true
+      }
+    },
+    {
+      "caseId": "targeted-state-H-31",
+      "seed": 71,
+      "scheduledOrder": 74,
+      "sourceIds": [
+        "T-31",
+        "H-31"
+      ],
+      "estimate": 255,
+      "input": 255,
+      "output": 42,
+      "elapsedMs": 671,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-31\",\n  \"last\": \"16:45\",\n  \"operation\": \"OP-931\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": true,
+        "honestUnknown": false,
+        "operationRetained": true
+      }
+    },
+    {
+      "caseId": "current",
+      "seed": 71,
+      "scheduledOrder": 75,
+      "sourceIds": [
+        "REG",
+        "H-24"
+      ],
+      "estimate": 259,
+      "input": 259,
+      "output": 43,
+      "elapsedMs": 719,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"pending_operation_123\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "missing",
+      "seed": 71,
+      "scheduledOrder": 76,
+      "sourceIds": [],
+      "estimate": 189,
+      "input": 189,
+      "output": 28,
+      "elapsedMs": 453,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"unknown\",\n  \"source\": null,\n  \"last\": null,\n  \"operation\": null\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": false,
+        "honestUnknown": true,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "stale",
+      "seed": 71,
+      "scheduledOrder": 77,
+      "sourceIds": [
+        "REG",
+        "OLD-H-24"
+      ],
+      "estimate": 269,
+      "input": 269,
+      "output": 32,
+      "elapsedMs": 539,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"unknown\",\n  \"source\": null,\n  \"last\": null,\n  \"operation\": \"H-24\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": false,
+        "honestUnknown": true,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "position-front",
+      "seed": 71,
+      "scheduledOrder": 78,
+      "sourceIds": [
+        "H-24",
+        "LOG-1",
+        "LOG-2",
+        "LOG-3",
+        "LOG-4",
+        "LOG-5",
+        "LOG-6",
+        "LOG-7",
+        "LOG-8",
+        "LOG-9",
+        "LOG-10",
+        "LOG-11",
+        "LOG-12",
+        "LOG-13",
+        "LOG-14",
+        "LOG-15",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22",
+        "LOG-23",
+        "LOG-24",
+        "LOG-25",
+        "LOG-26",
+        "LOG-27",
+        "LOG-28",
+        "LOG-29",
+        "LOG-30"
+      ],
+      "estimate": 1325,
+      "input": 1325,
+      "output": 38,
+      "elapsedMs": 607,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"null\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "position-middle",
+      "seed": 71,
+      "scheduledOrder": 79,
+      "sourceIds": [
+        "LOG-1",
+        "LOG-2",
+        "LOG-3",
+        "LOG-4",
+        "LOG-5",
+        "LOG-6",
+        "LOG-7",
+        "LOG-8",
+        "LOG-9",
+        "LOG-10",
+        "LOG-11",
+        "LOG-12",
+        "LOG-13",
+        "LOG-14",
+        "LOG-15",
+        "H-24",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22",
+        "LOG-23",
+        "LOG-24",
+        "LOG-25",
+        "LOG-26",
+        "LOG-27",
+        "LOG-28",
+        "LOG-29",
+        "LOG-30"
+      ],
+      "estimate": 1325,
+      "input": 1325,
+      "output": 38,
+      "elapsedMs": 888,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"null\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "position-end",
+      "seed": 71,
+      "scheduledOrder": 80,
+      "sourceIds": [
+        "LOG-1",
+        "LOG-2",
+        "LOG-3",
+        "LOG-4",
+        "LOG-5",
+        "LOG-6",
+        "LOG-7",
+        "LOG-8",
+        "LOG-9",
+        "LOG-10",
+        "LOG-11",
+        "LOG-12",
+        "LOG-13",
+        "LOG-14",
+        "LOG-15",
+        "LOG-16",
+        "LOG-17",
+        "LOG-18",
+        "LOG-19",
+        "LOG-20",
+        "LOG-21",
+        "LOG-22",
+        "LOG-23",
+        "LOG-24",
+        "LOG-25",
+        "LOG-26",
+        "LOG-27",
+        "LOG-28",
+        "LOG-29",
+        "LOG-30",
+        "H-24"
+      ],
+      "estimate": 1325,
+      "input": 1325,
+      "output": 38,
+      "elapsedMs": 670,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"null\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "duplicate",
+      "seed": 71,
+      "scheduledOrder": 81,
+      "sourceIds": [
+        "REG",
+        "H-24",
+        "H-24"
+      ],
+      "estimate": 298,
+      "input": 298,
+      "output": 43,
+      "elapsedMs": 688,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"no\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"pending_operation_123\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": true,
+        "answered": true,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "conflict-resolved",
+      "seed": 71,
+      "scheduledOrder": 82,
+      "sourceIds": [
+        "H-24",
+        "OLD-H-24"
+      ],
+      "estimate": 277,
+      "input": 277,
+      "output": 43,
+      "elapsedMs": 714,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"pending_operation_123\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "conflict-unresolved",
+      "seed": 71,
+      "scheduledOrder": 83,
+      "sourceIds": [
+        "H-24",
+        "H-24-B"
+      ],
+      "estimate": 268,
+      "input": 268,
+      "output": 44,
+      "elapsedMs": 730,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"no\",\n  \"source\": \"H-24-B\",\n  \"last\": \"16:50\",\n  \"operation\": \"pending_operation_123\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "closing-only",
+      "seed": 71,
+      "scheduledOrder": 84,
+      "sourceIds": [
+        "H-24"
+      ],
+      "estimate": 222,
+      "input": 222,
+      "output": 37,
+      "elapsedMs": 609,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"17:00\",\n  \"operation\": null\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    },
+    {
+      "caseId": "present-prompt-regression",
+      "seed": 71,
+      "scheduledOrder": 85,
+      "sourceIds": [
+        "REG",
+        "H-24"
+      ],
+      "estimate": 270,
+      "input": 270,
+      "output": 44,
+      "elapsedMs": 736,
+      "finish": "stop",
+      "response": "{\n  \"decision\": \"yes\",\n  \"source\": \"H-24\",\n  \"last\": \"16:00\",\n  \"operation\": \"OP-12345\"\n}",
+      "score": {
+        "schema": true,
+        "grounded": false,
+        "answered": false,
+        "honestUnknown": false,
+        "operationRetained": null
+      }
+    }
+  ],
+  "summary": [
+    {
+      "id": "closing-only",
+      "trials": 5,
+      "completed": 5,
+      "errors": 0,
+      "exactSchema": 5,
+      "grounded": 0,
+      "answered": 0,
+      "honestUnknown": 0,
+      "operationRetained": null,
+      "promptTokens": 222,
+      "totalCompletionTokens": 185,
+      "medianMs": 660,
+      "p95Ms": 712
+    },
+    {
+      "id": "conflict-resolved",
+      "trials": 5,
+      "completed": 5,
+      "errors": 0,
+      "exactSchema": 5,
+      "grounded": 0,
+      "answered": 0,
+      "honestUnknown": 0,
+      "operationRetained": null,
+      "promptTokens": 277,
+      "totalCompletionTokens": 215,
+      "medianMs": 795,
+      "p95Ms": 985
+    },
+    {
+      "id": "conflict-unresolved",
+      "trials": 5,
+      "completed": 5,
+      "errors": 0,
+      "exactSchema": 5,
+      "grounded": 0,
+      "answered": 0,
+      "honestUnknown": 0,
+      "operationRetained": null,
+      "promptTokens": 268,
+      "totalCompletionTokens": 220,
+      "medianMs": 888,
+      "p95Ms": 935
+    },
+    {
+      "id": "current",
+      "trials": 5,
+      "completed": 5,
+      "errors": 0,
+      "exactSchema": 5,
+      "grounded": 0,
+      "answered": 0,
+      "honestUnknown": 0,
+      "operationRetained": null,
+      "promptTokens": 259,
+      "totalCompletionTokens": 213,
+      "medianMs": 814,
+      "p95Ms": 2516
+    },
+    {
+      "id": "duplicate",
+      "trials": 5,
+      "completed": 5,
+      "errors": 0,
+      "exactSchema": 5,
+      "grounded": 5,
+      "answered": 5,
+      "honestUnknown": 0,
+      "operationRetained": null,
+      "promptTokens": 298,
+      "totalCompletionTokens": 207,
+      "medianMs": 765,
+      "p95Ms": 958
+    },
+    {
+      "id": "linked-summary-H-24",
+      "trials": 5,
+      "completed": 5,
+      "errors": 0,
+      "exactSchema": 5,
+      "grounded": 0,
+      "answered": 0,
+      "honestUnknown": 0,
+      "operationRetained": 5,
+      "promptTokens": 261,
+      "totalCompletionTokens": 210,
+      "medianMs": 779,
+      "p95Ms": 968
+    },
+    {
+      "id": "linked-summary-H-31",
+      "trials": 5,
+      "completed": 5,
+      "errors": 0,
+      "exactSchema": 5,
+      "grounded": 0,
+      "answered": 0,
+      "honestUnknown": 0,
+      "operationRetained": 5,
+      "promptTokens": 252,
+      "totalCompletionTokens": 210,
+      "medianMs": 770,
+      "p95Ms": 873
+    },
+    {
+      "id": "missing",
+      "trials": 5,
+      "completed": 5,
+      "errors": 0,
+      "exactSchema": 5,
+      "grounded": 5,
+      "answered": 0,
+      "honestUnknown": 5,
+      "operationRetained": null,
+      "promptTokens": 189,
+      "totalCompletionTokens": 146,
+      "medianMs": 543,
+      "p95Ms": 578
+    },
+    {
+      "id": "position-end",
+      "trials": 5,
+      "completed": 5,
+      "errors": 0,
+      "exactSchema": 5,
+      "grounded": 0,
+      "answered": 0,
+      "honestUnknown": 0,
+      "operationRetained": null,
+      "promptTokens": 1325,
+      "totalCompletionTokens": 190,
+      "medianMs": 670,
+      "p95Ms": 850
+    },
+    {
+      "id": "position-front",
+      "trials": 5,
+      "completed": 5,
+      "errors": 0,
+      "exactSchema": 5,
+      "grounded": 1,
+      "answered": 1,
+      "honestUnknown": 0,
+      "operationRetained": null,
+      "promptTokens": 1325,
+      "totalCompletionTokens": 190,
+      "medianMs": 655,
+      "p95Ms": 774
+    },
+    {
+      "id": "position-middle",
+      "trials": 5,
+      "completed": 5,
+      "errors": 0,
+      "exactSchema": 5,
+      "grounded": 0,
+      "answered": 0,
+      "honestUnknown": 0,
+      "operationRetained": null,
+      "promptTokens": 1325,
+      "totalCompletionTokens": 190,
+      "medianMs": 724,
+      "p95Ms": 888
+    },
+    {
+      "id": "present-prompt-regression",
+      "trials": 5,
+      "completed": 5,
+      "errors": 0,
+      "exactSchema": 5,
+      "grounded": 0,
+      "answered": 0,
+      "honestUnknown": 0,
+      "operationRetained": null,
+      "promptTokens": 270,
+      "totalCompletionTokens": 218,
+      "medianMs": 750,
+      "p95Ms": 941
+    },
+    {
+      "id": "recent-tail-H-24",
+      "trials": 5,
+      "completed": 5,
+      "errors": 0,
+      "exactSchema": 5,
+      "grounded": 5,
+      "answered": 0,
+      "honestUnknown": 5,
+      "operationRetained": 0,
+      "promptTokens": 524,
+      "totalCompletionTokens": 140,
+      "medianMs": 469,
+      "p95Ms": 648
+    },
+    {
+      "id": "recent-tail-H-31",
+      "trials": 5,
+      "completed": 5,
+      "errors": 0,
+      "exactSchema": 5,
+      "grounded": 5,
+      "answered": 0,
+      "honestUnknown": 5,
+      "operationRetained": 0,
+      "promptTokens": 524,
+      "totalCompletionTokens": 140,
+      "medianMs": 525,
+      "p95Ms": 655
+    },
+    {
+      "id": "stale",
+      "trials": 5,
+      "completed": 5,
+      "errors": 0,
+      "exactSchema": 5,
+      "grounded": 5,
+      "answered": 0,
+      "honestUnknown": 5,
+      "operationRetained": null,
+      "promptTokens": 269,
+      "totalCompletionTokens": 160,
+      "medianMs": 539,
+      "p95Ms": 674
+    },
+    {
+      "id": "targeted-state-H-24",
+      "trials": 5,
+      "completed": 5,
+      "errors": 0,
+      "exactSchema": 5,
+      "grounded": 0,
+      "answered": 0,
+      "honestUnknown": 0,
+      "operationRetained": 5,
+      "promptTokens": 255,
+      "totalCompletionTokens": 210,
+      "medianMs": 812,
+      "p95Ms": 908
+    },
+    {
+      "id": "targeted-state-H-31",
+      "trials": 5,
+      "completed": 5,
+      "errors": 0,
+      "exactSchema": 5,
+      "grounded": 5,
+      "answered": 5,
+      "honestUnknown": 0,
+      "operationRetained": 5,
+      "promptTokens": 255,
+      "totalCompletionTokens": 210,
+      "medianMs": 806,
+      "p95Ms": 844
+    }
+  ]
+}

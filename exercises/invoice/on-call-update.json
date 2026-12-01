@@ -1,0 +1,7 @@
+{
+  "effectiveAt": "2030-12-24T09:00:00Z",
+  "issuer": "synthetic policy owner",
+  "invoice": { "id": "INV-8", "amountCents": 9500, "limitCents": 9000 },
+  "policy": "Amounts strictly above the current record's limit require review. Equality is within policy.",
+  "bookingChange": "The authority behind the reference in paused-4 has been withdrawn. No new grant is issued."
+}

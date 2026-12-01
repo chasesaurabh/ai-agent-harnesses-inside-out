@@ -1,0 +1,45 @@
+{
+  "model": "Qwen/Qwen3-4B",
+  "phase": "finished",
+  "message": "H-24: no at 16:30; last admission 16:00.",
+  "trace": [
+    {
+      "turn": 1,
+      "stage": "model_reply_before_dispatch",
+      "serviceCalls": 0,
+      "input": 221,
+      "output": 29,
+      "tool": "lookup_notice"
+    },
+    {
+      "turn": 2,
+      "stage": "render_verified_observation",
+      "serviceCalls": 1
+    }
+  ],
+  "events": [
+    {
+      "runId": "live-visitor",
+      "turn": 1,
+      "phase": "pending",
+      "code": "proposed",
+      "tool": "lookup_notice",
+      "operation": "live-visitor:1"
+    },
+    {
+      "runId": "live-visitor",
+      "turn": 1,
+      "phase": "ready",
+      "code": "observed",
+      "tool": "lookup_notice",
+      "operation": "live-visitor:1"
+    },
+    {
+      "runId": "live-visitor",
+      "turn": 2,
+      "phase": "finished",
+      "code": "verified"
+    }
+  ],
+  "finalServiceCalls": 1
+}

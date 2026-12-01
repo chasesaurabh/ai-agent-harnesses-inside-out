@@ -1,0 +1,67 @@
+# AI Agent Harnesses, Inside Out
+
+Build a model-directed loop around a fictional museum service. Inspect a proposed tool call before executing it, recover a booking after a lost reply, and keep a concurrent web edit when preparing a draft. The same loop also triages invoices against the current service record.
+
+Use the [book-v1.0.0 source release](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v1.0.0) for the first edition. The release’s checksum list identifies the exact source archive.
+
+## Start here
+
+Install Node.js 25.2.1 or a later compatible release with native TypeScript execution and `node:sqlite`. The core labs were exercised on Windows x64 with Node 25.2.1, SQLite 3.50.4 and npm 11.6.2. Installation fetches the locked TypeScript development dependencies. The museum exercises run locally with a scripted model and synthetic records. Node may print an experimental SQLite warning.
+
+```console
+npm ci
+npm test
+npm run lab -- opening
+```
+
+The first run prints `callsAfterProposal: 0`. A model-shaped reply proposed `lookup_notice`. Only the dispatcher contacts the museum. After a second scripted turn the application verifies the H-24 answer against the observation. Change the date to July 4, 2031 in a test and check that the application reports an unspecified last admission.
+
+## Chapter map
+
+| Chapter | Run from the extracted source root | Inspect |
+|---|---|---|
+| 1–2 | `npm run lab -- opening`, then `npm run lab -- loop` | Source: [harness](src/harness.ts), [museum applications](src/museum.ts). Compare the dated lookup with a model asking which holiday the visitor means. |
+| 3 | `npm run lab -- restart` | Compare a serialized next request before and after reopening SQLite. The journal, service state and request play different roles. |
+| 4–6 | `npm run context`, `npm run context:verify` | Study the [context experiment](research/context.ts) and its [synthetic cases](research/fixtures.ts). The optional live adapter calls a compatible local inference service. |
+| 7 | `npm run lab -- contracts` | Five independent refusals cover an invalid date, extra field, absent tool, wrong actor and invalid service result. |
+| 8 | `npm run lab -- booking` | Three service contracts receive the same lost reply. Compare the journals and the SQLite move history. Run the separate-process drill below. |
+| 9 | `npm run lab -- editing` | The live page changes while a draft is pending. Compare the two rejections, revised approval, actual saved draft and live row. |
+| 10 | `npm run lab -- workers` | The same read-only tasks run with concurrency one and two. A cancellation drill checks sibling cleanup. A single coordinator creates the draft. Times include simulated I/O. |
+| 11–12 | `npm test`, `npm run context` | Compare deterministic final state, bounded cancellation, events and the context evaluation’s scored model trials. |
+| 13 | `npm run lab -- upgrade` | Read an old paused-work payload through a pinned version, migrate it, rehearse rollback and revoke its approval. The application checks the grant again. |
+| 14 | `npm run lab -- operate` | Follow an operator’s write pause, concurrency limit, throttled retry and cancellation on a virtual clock. The example counts are synthetic. |
+| 15 | `npm run capstone`, then `npm run lab -- takeover` | Start with the [editable candidate and on-call handover](exercises/invoice/README.md). Add your own regression test, repair the stale decision and compare the [maintainer’s answer](fixtures/maintainer-runbook.md). |
+
+### Interrupt the actual process after a commit
+
+Choose a fresh disposable directory. Run one command at a time. The second command deliberately exits with status 75 before the receipt reaches the harness.
+
+```console
+npm run lab -- booking-stage prepare .work/booking
+npm run lab -- booking-stage crash .work/booking
+npm run lab -- booking-stage inspect .work/booking
+npm run lab -- booking-stage recover .work/booking
+```
+
+After the crash, `runs.sqlite` holds the pending `move-7:1` intent. A separate database, `museum.sqlite`, holds one move and the new booking time. After recovery, the journal records a supported completion and the move count is still one. Use a new directory for each rehearsal.
+
+With a SQLite viewer you can inspect these independently:
+
+```sql
+-- museum.sqlite
+SELECT id, owner, slot FROM bookings;
+SELECT operation, actor, booking, slot FROM moves;
+-- runs.sqlite
+SELECT id, revision, state FROM runs;
+SELECT revision, event FROM events ORDER BY revision;
+```
+
+Each run has one driver. The journal uses compare-and-swap revisions; a production queue also needs durable driver ownership. A tool checks singleton actor permissions locally in each service call. Real deployments must authenticate callers before constructing their application and define a service-specific reconciliation contract. The local model protocol is intentionally small enough to follow in a debugger.
+
+### Optional model experiment
+
+`npm run context` displays the offline worksheet. `npm run context -- report` summarizes the archived trials, and `npm run context -- acceptance` scores the full decision, source, admission time and operation reference. Inspect one case with `npm run context -- inspect current 17`.
+
+For `npm run context:live`, serve a compatible local model with vLLM’s `/tokenize` and `/v1/chat/completions` endpoints, chat templating and tool-call support. The adapter defaults to `http://127.0.0.1:18771` and `Qwen/Qwen3-4B`. Set `HARNESS_MODEL_URL` and `HARNESS_MODEL` to point at your own compatible local service. Run `npm run context -- live-loop` to feed a real tool proposal into the same read-only museum dispatcher used in the opening lab. After the lookup, a deterministic renderer formats the answer. The [saved live trace](research/samples/live-loop.json) distinguishes the model's proposal from the locally rendered answer. Model loading, GPU libraries and weights are separate from this source distribution. See the experiment’s [fixtures and scoring functions](research/fixtures.ts) before interpreting new results.
+
+MIT-licensed source and synthetic exercise fixtures. No museum, visitor, booking or invoice in this project represents a real client.

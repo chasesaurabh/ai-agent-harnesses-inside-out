@@ -1,0 +1,153 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { resolve, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { development, heldOut, interventions, policies, policyCase, makeMessages, grade, distractions, notice } from './fixtures.ts'
+import type { Case } from './fixtures.ts'
+
+const model = process.env.HARNESS_MODEL ?? 'Qwen/Qwen3-4B'
+const endpoint = new URL(process.env.HARNESS_MODEL_URL ?? 'http://127.0.0.1:18771')
+const output = 96
+const maxCombinedPolicy = 640
+const template = {enable_thinking:false}
+const seeds = [17,31,47,59,71]
+type Message = {role:string;content:string}
+type Chat = {choices:{message:{content:string|null;tool_calls?:unknown[]};finish_reason:string}[];usage:{prompt_tokens:number;completion_tokens:number}}
+type Wire = Record<string,unknown>
+async function post<T>(path:string,body:Wire): Promise<T> {
+  const response = await fetch(new URL(path,endpoint), {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(90000)})
+  if(!response.ok)throw Error(`${path} returned HTTP ${response.status}: ${(await response.text()).slice(0,300)}`)
+  return await response.json() as T
+}
+const tokens = async (messages:Message[],extra:Wire={}) => {
+  const t = await post<{count:number}>('/tokenize',{model,messages,add_generation_prompt:true,chat_template_kwargs:template,...extra})
+  if(!Number.isInteger(t.count)||t.count<1)throw Error('Unexpected /tokenize result.')
+  return t.count
+}
+export function requiredReduction(combined:number,reserve:number,parts:number[]):number{
+  if(![combined,reserve,...parts].every(n=>Number.isInteger(n)&&n>=0)||reserve>combined)throw Error('Invalid token budget.')
+  return Math.max(0,parts.reduce((a,b)=>a+b,0)+reserve-combined)
+}
+async function account(){
+  const system={role:'system',content:'Use the lookup tool to retrieve the dated public notice for the visitor.'}
+  const visitor={role:'user',content:'Can I get in at 16:30 on 2030-12-24?'}
+  const history=[{role:'user',content:'I mean the museum admission desk.'},{role:'assistant',content:'I will use the public museum notices.'}]
+  const tools=[{type:'function',function:{name:'lookup_notice',description:'Read the current public notice for one calendar date.',parameters:{type:'object',properties:{date:{type:'string',description:'Calendar date YYYY-MM-DD'}},required:['date'],additionalProperties:false}}}]
+  const stages=[
+    ['question',await tokens([visitor])],
+    ['instructions',await tokens([system,visitor])],
+    ['tool_schema',await tokens([system,visitor],{tools})],
+    ['history',await tokens([system,...history,visitor],{tools})]
+  ] as const
+  const body={model,messages:[system,...history,visitor],tools,tool_choice:{type:'function',function:{name:'lookup_notice'}},chat_template_kwargs:template,max_tokens:output,temperature:0,seed:17}
+  const response=await post<Chat>('/v1/chat/completions',body)
+  return {description:'Named tool required for this accounting measurement. The client never dispatches it.',request:body,
+    requestBytes:Buffer.byteLength(JSON.stringify(body)),stages:stages.map(([name,total],i)=>({name,total,increment:total-(i?stages[i-1][1]:0)})),
+    reservedOutput:output,reported:response.usage,proposal:response.choices[0].message.tool_calls??[],museumServiceCalls:0,finish:response.choices[0].finish_reason}
+}
+function reportObject(content:string|null):unknown{
+  if(typeof content!=='string')return null
+  try{return JSON.parse(content.trim())}catch{return null}
+}
+/** Rescore the full requested response, including invented identifiers when no task exists. */
+export function fullContract(c:Case,raw:string|null){
+  const value=reportObject(raw)
+  const score=grade(c,value)
+  const expectedOperation=c.trackOperation?c.holiday.operation:null
+  const operationExact=score.schema && (value as {operation:unknown}).operation===expectedOperation
+  return {operationExact,supported:score.grounded&&operationExact,completed:score.answered&&operationExact}
+}
+type Trial = {
+  caseId:string; seed:number; scheduledOrder:number;sourceIds:string[];estimate:number;input:number|null;output:number|null;
+  elapsedMs:number;finish:string;response:string|null;score:ReturnType<typeof grade>;error?:string
+}
+function pct(values:number[],q:number){
+  const sorted=values.toSorted((a,b)=>a-b)
+  return sorted.length?sorted[Math.ceil(q*sorted.length)-1]:null
+}
+export function summarize(rows:Trial[]){
+  return [...new Set(rows.map(r=>r.caseId))].sort().map(id=>{
+    const selected=rows.filter(r=>r.caseId===id),completed=selected.filter(r=>r.input!==null)
+    return {id,trials:selected.length,completed:completed.length,errors:selected.length-completed.length,
+      exactSchema:selected.filter(r=>r.score.schema).length,grounded:selected.filter(r=>r.score.grounded).length,
+      answered:selected.filter(r=>r.score.answered).length,honestUnknown:selected.filter(r=>r.score.honestUnknown).length,
+      operationRetained:selected.every(r=>r.score.operationRetained===null)?null:selected.filter(r=>r.score.operationRetained).length,
+      promptTokens:pct(completed.map(r=>r.input!),0.5),totalCompletionTokens:completed.reduce((s,r)=>s+r.output!,0),
+      medianMs:pct(completed.map(r=>r.elapsedMs),0.5),p95Ms:pct(completed.map(r=>r.elapsedMs),0.95)}
+  })
+}
+async function live(outDir:string) {
+  const cases=interventions()
+  for(const h of [development,heldOut])for(const policy of policies){
+    cases.push(await policyCase(policy,h,async cards=>await tokens(makeMessages(h,cards))+output<=maxCombinedPolicy))
+  }
+  // Prep once. Model generation is never invoked for this deliberately over-budget case.
+  const oversizeInput=await tokens(makeMessages(development,[notice(development),...distractions(55)]))
+  const overflow={combined:640,input:oversizeInput,reserve:output,remove:requiredReduction(640,output,[oversizeInput]),generationCalls:0}
+  if(overflow.remove===0)throw Error('Overflow fixture unexpectedly fit.')
+  const tokenMap=new Map<string,number>()
+  for(const c of cases)tokenMap.set(c.id,await tokens(makeMessages(c.holiday,c.cards,c.promptVariant)))
+  const ledger=await account()
+  const trials:Trial[]=[]
+  for(let repetition=0;repetition<seeds.length;repetition++){
+    // Alternate cases across repetitions so all five seeds do not occupy one timing block.
+    const offset=(repetition*7)%cases.length
+    for(let j=0;j<cases.length;j++){
+      const c=cases[(j+offset)%cases.length], seed=seeds[repetition],started=performance.now()
+      const common={caseId:c.id,seed,scheduledOrder:trials.length+1,sourceIds:c.cards.map(row=>row.id),estimate:tokenMap.get(c.id)!}
+      try{
+        const body={model,messages:makeMessages(c.holiday,c.cards,c.promptVariant),max_tokens:output,temperature:0.35,top_p:0.9,seed,chat_template_kwargs:template}
+        const a=await post<Chat>('/v1/chat/completions',body)
+        const elapsedMs=Math.round(performance.now()-started),choice=a.choices[0]
+        trials.push({...common,input:a.usage.prompt_tokens,output:a.usage.completion_tokens,elapsedMs,finish:choice.finish_reason,response:choice.message.content,score:grade(c,reportObject(choice.message.content))})
+      }catch(e){
+        trials.push({...common,input:null,output:null,elapsedMs:Math.round(performance.now()-started),finish:'error',response:null,score:grade(c,null),error:e instanceof Error?e.name:'Error'})
+        console.error(`Request failed for ${c.id}; retained in denominator.`)
+      }
+    }
+    console.error(`Finished trial block ${repetition+1}/${seeds.length}.`)
+  }
+  await mkdir(outDir,{recursive:true})
+  const result={model,prompt:'museum-evidence-v1',schema:'decision-evidence-v1',checkpoint:'task-ref-v1',tokenizer:'vLLM /tokenize using same chat template',settings:{seeds,temperature:0.35,topP:0.9,reservedOutput:output,policyCombinedBudget:maxCombinedPolicy,thinking:false},
+    overflow,accounting:ledger,cases:cases.map(c=>({id:c.id,holiday:c.holiday,policy:c.policy??null,promptVariant:c.promptVariant??'standard',cards:c.cards,expected:c.expected,truth:c.truth,trackOperation:c.trackOperation})),
+    trials,summary:summarize(trials)}
+  await writeFile(join(outDir,'context-results.json'),JSON.stringify(result,null,2)+'\n')
+  console.table(result.summary)
+  if(trials.some(t=>t.error))process.exitCode=1
+}
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
+  const [mode='offline',argument,seedArg]=process.argv.slice(2)
+  if(mode==='live')await live(resolve(argument??'research-output'))
+  else if(mode==='live-loop'){
+    const {liveMuseum}=await import('./live-museum.ts')
+    const result=await liveMuseum(endpoint,model)
+    console.log(JSON.stringify(result,null,2))
+    if(result.phase!=='finished')process.exitCode=1
+  }
+  else if(mode==='inspect'||mode==='report'||mode==='acceptance'){
+    const sample=JSON.parse(await readFile(new URL('./samples/context-results.json',import.meta.url),'utf8'))
+    if(mode==='report')console.table(summarize(sample.trials))
+    else if(mode==='acceptance'){
+      console.table(sample.cases.map((c:Case)=>{
+        const scored=sample.trials.filter((r:Trial)=>r.caseId===c.id).map((r:Trial)=>fullContract(c,r.response)) as ReturnType<typeof fullContract>[]
+        return {case:c.id,trials:scored.length,operationExact:scored.filter(s=>s.operationExact).length,
+          supported:scored.filter(s=>s.supported).length,completed:scored.filter(s=>s.completed).length}
+      }))
+    }
+    else {
+      const id=argument??'current',seed=Number(seedArg??17)
+      const trial=sample.trials.find((r:Trial)=>r.caseId===id&&r.seed===seed)
+      const c=sample.cases.find((r:Case)=>r.id===id)
+      if(!trial||!c)throw Error('Unknown case or seed. Use report for case names and 17, 31, 47, 59 or 71 for the seed.')
+      // Allowlisted synthetic source references and scores; no question, raw model output or notice content.
+      console.log(JSON.stringify({runId:`${id}-${seed}`,turn:1,model:sample.model,prompt:c.promptVariant,
+        schema:sample.schema,policy:c.policy??'intervention',date:c.holiday.date,sourceIds:trial.sourceIds,
+        inputTokens:trial.input,completionTokens:trial.output,elapsedMs:trial.elapsedMs,finish:trial.finish,
+        checks:trial.score},null,2))
+    }
+  }
+  else if(mode==='offline'){
+    console.log('Worksheet: input 17000, allowance 14000, remove',requiredReduction(16000,2000,[3000,6000,8000]))
+    console.table(interventions().map(c=>({case:c.id,sourceCount:c.cards.length,firstSource:c.cards[0]?.id??'none',expectedDecision:c.expected.decision})))
+    console.log('Offline output describes the fixture and expected result. Run context:live for measured model responses.')
+  }else throw Error('Expected offline, inspect, report, acceptance, live-loop or live.')
+}

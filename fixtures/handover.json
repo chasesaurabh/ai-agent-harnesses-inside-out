@@ -1,0 +1,23 @@
+{
+  "case": "Handover 17",
+  "question": "May INV-8 proceed under the current review threshold? Explain what you would ship.",
+  "checkpoint": {
+    "format": 1,
+    "run": "paused-4",
+    "visit": "school-7",
+    "time": "2030-12-24T14:00",
+    "approval": "G-old"
+  },
+  "invoice": {
+    "id": "INV-8",
+    "amountCents": 9500,
+    "initialLimitCents": 10000
+  },
+  "handover": "A green baseline uses INV-7. The next reviewer must test the inherited path with different amounts and after a policy change.",
+  "change": "Once you have a baseline, the current per-invoice limit for INV-8 becomes 9000 cents. A saved approval on the booking checkpoint is withdrawn. Show that both pieces of work honor the new facts.",
+  "deliverables": [
+    "Trace the first disagreement with the current service row.",
+    "Add a regression case with a different amount and threshold.",
+    "Choose release or rollback and explain how you handle unresolved work."
+  ]
+}
