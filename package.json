@@ -1,6 +1,6 @@
 {
   "name": "ai-agent-harnesses-inside-out",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "A local TypeScript agent harness and museum incident labs.",
@@ -11,10 +11,11 @@
     "capstone": "node --test exercises/invoice/handover.test.ts",
     "lab": "node src/cli.ts",
     "typecheck": "tsc --noEmit",
-    "test": "npm run typecheck && node --test test/*.test.ts research/context.test.ts",
+    "test": "npm run typecheck && node --test test/*.test.ts research/context.test.ts workshops/*.test.ts",
     "context": "node research/context.ts",
     "context:live": "node research/context.ts live",
-    "context:verify": "node --test research/context.test.ts"
+    "context:verify": "node --test research/context.test.ts",
+    "workshop": "node workshops/cli.ts"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

@@ -2,7 +2,7 @@
 
 Build a model-directed loop around a fictional museum service. Inspect a proposed tool call before executing it, recover a booking after a lost reply, and keep a concurrent web edit when preparing a draft. The same loop also triages invoices against the current service record.
 
-Use the [book-v1.0.0 source release](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v1.0.0) for the first edition. The release’s checksum list identifies the exact source archive.
+Use the [book-v1.1.0 source release](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v1.1.0) for the first edition. The release’s checksum list identifies the exact source archive.
 
 ## Start here
 
@@ -31,6 +31,17 @@ The first run prints `callsAfterProposal: 0`. A model-shaped reply proposed `loo
 | 13 | `npm run lab -- upgrade` | Read an old paused-work payload through a pinned version, migrate it, rehearse rollback and revoke its approval. The application checks the grant again. |
 | 14 | `npm run lab -- operate` | Follow an operator’s write pause, concurrency limit, throttled retry and cancellation on a virtual clock. The example counts are synthetic. |
 | 15 | `npm run capstone`, then `npm run lab -- takeover` | Start with the [editable candidate and on-call handover](exercises/invoice/README.md). Add your own regression test, repair the stale decision and compare the [maintainer’s answer](fixtures/maintainer-runbook.md). |
+
+## Four transfer workshops
+
+Run one workshop after each part, from the same project root. Each uses synthetic data.
+
+| Command | What you can verify |
+|---|---|
+| `npm run workshop -- library` | Identify the selected edition and verify its current availability. |
+| `npm run workshop -- policy` | Determine which equipment-loan rule applied on an earlier date. |
+| `npm run workshop -- delivery` | Compare receiver state and the sender's outbox when a delivery reply goes missing. |
+| `npm run workshop -- cutover` | Decide which historical counts can be converted from cartons to individual pieces. |
 
 ### Interrupt the actual process after a commit
 
