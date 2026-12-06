@@ -2,7 +2,7 @@
 
 Build a model-directed loop around a fictional museum service. Inspect a proposed tool call before executing it, recover a booking after a lost reply, and keep a concurrent web edit when preparing a draft. The same loop also triages invoices against the current service record.
 
-Use the [second-edition source release, book-v2.1.2](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v2.1.2) for the restart-safe turn budget, saved clarification exchanges, field labs and recorded booking decisions. The [previous workshop release](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v2.1.0), the [initial second-edition release](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v2.0.0) and [first-edition release](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v1.1.0) remain available. Each release includes a source ZIP and checksum.
+Use the [second-edition source release, book-v2.1.3](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v2.1.3) for the restart-safe turn budget, question-specific replies, recoverable booking receipts, field labs and recorded booking decisions. The [previous workshop release](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v2.1.0), the [initial second-edition release](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v2.0.0) and [first-edition release](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v1.1.0) remain available. Each release includes a source ZIP and checksum.
 
 ## Start here
 
@@ -61,6 +61,14 @@ npm run lab -- booking-stage recover .work/booking
 ```
 
 After the crash, `runs.sqlite` holds the pending `move-7:1` intent. A separate database, `museum.sqlite`, holds one move and the new booking time. After recovery, the journal records a supported completion and the move count is still one. Use a new directory for each rehearsal.
+
+If the booking tool temporarily disappears, ordinary recovery keeps the operation pending until the original receiver and contract return. When upgrading a pre-2.1.3 rehearsal, first verify that the directory contains the original museum database. Use `npm run lab -- booking-stage recover-legacy .work/booking` to inspect an old pending move or an old `failed / unknown_tool` receipt. The legacy path never resends the booking change.
+
+If the booking tool is temporarily missing, keep both databases and run the recovery step with the original museum service when it returns. To inspect a v2.1.2 journal that already recorded `failed / unknown_tool`, an operator must first identify the original service. With the original pair of lab databases, run `npm run lab -- booking-stage recover-legacy .work/booking`. It reads the service receipt before reopening the failed run. It makes no booking change.
+
+When adding a write tool, give it a stable `recoveryKey` that identifies the receiver and its effect contract. Preserve the key across restarts of that receiver. Give a different receiver or incompatible contract its own key. The harness checks the key before dispatch and on recovery.
+
+For a waiting conversation, display the text returned by `pendingQuestion(state)` and retain its ID with the form. On submission, call `supplyInput(journal, runId, questionId, answer)` with that stored ID. A delayed delivery then refers to the question the visitor actually saw.
 
 With a SQLite viewer you can inspect these independently:
 

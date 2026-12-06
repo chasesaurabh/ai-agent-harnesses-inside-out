@@ -12,7 +12,7 @@ Use Node.js 25.2.1 or newer. Install this repository’s dependencies with `npm 
 | `npm run context -- live-loop` | Sends a real request with automatic native tool choice. The common harness dispatches the proposed tool and verifies the resulting museum answer. |
 | `npm run context:live -- ./research-output` | Runs all 85 cases plus tokenization preflights and a separate single-call accounting probe. Writes a new `context-results.json` to the specified directory. |
 
-The three read commands default to the bundled archive. To evaluate your own run, pass the completed JSON file. Each table starts with the absolute path of its source. The single-trial JSON output includes that path in `archive`. An unreadable archive ends the command with an error.
+The three read commands default to the bundled archive. To evaluate your own run, pass the completed JSON file. Each table starts with its source path. Each command grades the raw responses against the cases in that file. If a grade differs from the one saved during the experiment, the command reports the number of discrepancies on standard error and leaves the archive intact. The single-trial JSON includes the source path in `archive`, the recomputed grade in `checks` and whether it agrees with the saved grade in `savedGradeMatches`. An unreadable archive ends the command with an error.
 
 ```sh
 npm run context -- acceptance ./research-output/context-results.json

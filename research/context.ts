@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { reserveEvidence } from './evidence.ts'
 import { resolve, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { isDeepStrictEqual } from 'node:util'
 import { development, heldOut, interventions, policies, policyCase, makeMessages, grade, distractions, notice } from './fixtures.ts'
 import type { Case } from './fixtures.ts'
 
@@ -51,12 +52,15 @@ function reportObject(content:string|null):unknown{
   try{return JSON.parse(content.trim())}catch{return null}
 }
 /** Rescore the full requested response, including invented identifiers when no task exists. */
-export function fullContract(c:Case,raw:string|null){
+function scoreResponse(c:Case,raw:string|null){
   const value=reportObject(raw)
   const score=grade(c,value)
   const expectedOperation=c.trackOperation?c.holiday.operation:null
   const operationExact=score.schema && (value as {operation:unknown}).operation===expectedOperation
-  return {operationExact,supported:score.grounded&&operationExact,completed:score.answered&&operationExact}
+  return {score, acceptance:{operationExact,supported:score.grounded&&operationExact,completed:score.answered&&operationExact}}
+}
+export function fullContract(c:Case,raw:string|null){
+  return scoreResponse(c,raw).acceptance
 }
 type Trial = {
   caseId:string; seed:number; scheduledOrder:number;sourceIds:string[];estimate:number;input:number|null;output:number|null;
@@ -149,25 +153,37 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.met
     if (sample?.schema !== 'decision-evidence-v1' || !Array.isArray(sample.cases) || !Array.isArray(sample.trials)) {
       throw Error(`Expected a decision-evidence-v1 context archive with cases and trials: ${archive}`)
     }
+    const cases = new Map<string, Case>(sample.cases.map((c:Case) => [c.id, c]))
+    if (cases.size !== sample.cases.length) throw Error(`Duplicate case ID in context archive: ${archive}`)
+    const trials = (sample.trials as Trial[]).map(trial => {
+      const c = cases.get(trial.caseId)
+      if (!c) throw Error(`Unknown case ID ${trial.caseId} in context archive: ${archive}`)
+      const {score, acceptance} = scoreResponse(c, trial.response)
+      return {...trial, score, acceptance, savedGradeMatches: isDeepStrictEqual(trial.score, score)}
+    })
+    const discrepancies = trials.filter(trial => !trial.savedGradeMatches).length
+    if (discrepancies) {
+      console.error(`Saved grades differ on ${discrepancies} of ${trials.length} trials. Displaying scores recomputed from raw responses in ${archive}`)
+    }
     if (!inspecting) console.log('Archive:', archive)
-    if(mode==='report')console.table(summarize(sample.trials))
+    if(mode==='report')console.table(summarize(trials))
     else if(mode==='acceptance'){
       console.table(sample.cases.map((c:Case)=>{
-        const scored=sample.trials.filter((r:Trial)=>r.caseId===c.id).map((r:Trial)=>fullContract(c,r.response)) as ReturnType<typeof fullContract>[]
+        const scored=trials.filter(r=>r.caseId===c.id).map(r=>r.acceptance)
         return {case:c.id,trials:scored.length,operationExact:scored.filter(s=>s.operationExact).length,
           supported:scored.filter(s=>s.supported).length,completed:scored.filter(s=>s.completed).length}
       }))
     }
     else {
       const id=argument??'current',seed=Number(seedArg??17)
-      const trial=sample.trials.find((r:Trial)=>r.caseId===id&&r.seed===seed)
-      const c=sample.cases.find((r:Case)=>r.id===id)
+      const trial=trials.find(r=>r.caseId===id&&r.seed===seed)
+      const c=cases.get(id)
       if(!trial||!c)throw Error('Unknown case or seed. Use report for case names and 17, 31, 47, 59 or 71 for the seed.')
       // Allowlisted synthetic source references and scores; no question, raw model output or notice content.
       console.log(JSON.stringify({archive,runId:`${id}-${seed}`,turn:1,model:sample.model,prompt:c.promptVariant,
         schema:sample.schema,policy:c.policy??'intervention',date:c.holiday.date,sourceIds:trial.sourceIds,
         inputTokens:trial.input,completionTokens:trial.output,elapsedMs:trial.elapsedMs,finish:trial.finish,
-        checks:trial.score},null,2))
+        checks:trial.score,savedGradeMatches:trial.savedGradeMatches},null,2))
     }
   }
   else if(mode==='offline'){

@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { abandonModelAttempt, assemble, drive, initial, SqliteJournal, supplyInput } from "../src/harness.ts";
+import { abandonModelAttempt, assemble, drive, initial, pendingQuestion, SqliteJournal, supplyInput } from "../src/harness.ts";
 import type { Application, Request } from "../src/harness.ts";
 
 const app: Application = { tools: [], complete: () => true };
@@ -117,9 +117,9 @@ test("the same answer resolves opposite clarification questions differently afte
       let journal = open();
       try {
         journal.create(initial(direction, assignment));
-        await drive(journal, direction, app, () => ({ kind: "wait", question }));
+        const prompt = pendingQuestion(await drive(journal, direction, app, () => ({ kind: "wait", question })));
         journal.close(); journal = open();
-        supplyInput(journal, direction, "Yes");
+        supplyInput(journal, direction, prompt.id, "Yes");
         journal.close(); journal = open();
         const result = await drive(journal, direction, app, (r: Request) => {
           assert.deepEqual(r.messages, [
@@ -147,9 +147,9 @@ test("a legacy waiting checkpoint keeps its user text and the remaining question
       legacy.turn = 2;
       legacy.message = "Which day?";
       journal.create(legacy);
-      supplyInput(journal, "legacy", "Friday");
-      await drive(journal, "legacy", app, () => ({ kind: "wait", question: "Which time?" }));
-      supplyInput(journal, "legacy", "14:00");
+      supplyInput(journal, "legacy", pendingQuestion(journal.read("legacy").state).id, "Friday");
+      const later = await drive(journal, "legacy", app, () => ({ kind: "wait", question: "Which time?" }));
+      supplyInput(journal, "legacy", pendingQuestion(later).id, "14:00");
       await drive(journal, "legacy", app, (request) => {
         assert.deepEqual(request.messages, [
           {role: "user", content: "Change my visit\nYes"},
@@ -161,5 +161,31 @@ test("a legacy waiting checkpoint keeps its user text and the remaining question
     } finally {
       journal.close();
     }
+  });
+});
+
+test("redelivery after restart cannot answer the next question", async () => {
+  await withDatabase(async open => {
+    let journal = open();
+    try {
+      const id = "party";
+      journal.create(initial(id, "Change my visit"));
+      const ask = (question: string) => drive(journal, id, app, () => ({ kind: "wait", question }));
+      const first = pendingQuestion(await ask("Would you like an earlier visit?"));
+      supplyInput(journal, id, first.id, "Yes");
+      const ride = pendingQuestion(await ask("Should I look for a return ride?"));
+      assert.notEqual(first.id, ride.id);
+      journal.close(); journal = open();
+      const before = journal.read(id);
+      assert.deepEqual(pendingQuestion(before.state), ride);
+      supplyInput(journal, id, first.id, "Yes");
+      assert.throws(() => supplyInput(journal, id, first.id, "No"), /answer_conflict/);
+      assert.throws(() => supplyInput(journal, id, "another-run:question:2", "Yes"), /wrong_question/);
+      assert.deepEqual(journal.read(id), before);
+      supplyInput(journal, id, ride.id, "No");
+      assert.equal(journal.events(id).filter(event => event.code === "input_received").length, 2);
+      assert.deepEqual(assemble(journal.read(id).state, app).messages.slice(-2),
+        [{ role: "assistant", content: ride.text }, { role: "user", content: "No" }]);
+    } finally { journal.close(); }
   });
 });

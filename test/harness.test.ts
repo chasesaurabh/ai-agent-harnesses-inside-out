@@ -11,6 +11,8 @@ import {
   MemoryJournal,
   SqliteJournal,
   parseReply,
+  inspectLegacyFailure,
+  pendingQuestion,
   supplyInput,
 } from "../src/harness.ts";
 import {
@@ -133,8 +135,8 @@ museumTest("admission verdict is bound to the requested arrival", async (m) => {
   }
   const j = new MemoryJournal();
   j.create(initial("ambiguous-time", "Can I enter at 4:30 on " + HOLIDAY + "?"));
-  assert.equal((await drive(j, "ambiguous-time", visitorApp(m), visitorModel)).phase, "waiting");
-  supplyInput(j, "ambiguous-time", "04:30 pm");
+  const prompt = pendingQuestion(await drive(j, "ambiguous-time", visitorApp(m), visitorModel));
+  supplyInput(j, "ambiguous-time", prompt.id, "04:30 pm");
   assert.match((await drive(j, "ambiguous-time", visitorApp(m), visitorModel)).message!, /no at 16:30/);
 });
 
@@ -174,16 +176,92 @@ museumTest("loss of receipt-reading authority leaves a past effect uncertain", a
   assert.equal(m.history().length, 1);
 });
 
+museumTest("a missing or replaced write receiver leaves one committed move open for reconciliation", async m => {
+  const dir = mkdtempSync(join(tmpdir(), "unavailable-receiver-"));
+  const file = join(dir, "runs.sqlite");
+  let journal = new SqliteJournal(file);
+  const differentMuseum = new Museum();
+  try {
+    const id = "lost-receipt";
+    const args = { booking: "school-7", slot: MOVE_TO };
+    m.grant("school-staff", ["move", args.booking, args.slot], "G");
+    const app = bookingApp(m, "school-staff", "G");
+    const model = proposing("move_booking", args, "Move verified.");
+    journal.create(initial(id, "Move my booking"));
+    m.dropNextMoveReply = true;
+    assert.equal((await drive(journal, id, app, model)).phase, "pending");
+    const intent = journal.read(id).state.pending;
+    journal.close(); journal = new SqliteJournal(file);
+    for (const tools of [[], bookingApp(differentMuseum, "school-staff", "G").tools,
+      [{ ...app.tools[0], recoveryKey: "changed-effect-contract" }],
+      [{ ...app.tools[0], effect: "read" as const, execute: () => assert.fail("unexpected read") }]]) {
+      const paused = await drive(journal, id, { ...app, tools }, () => assert.fail("unexpected model"));
+      assert.equal(paused.phase, "pending");
+      assert.equal(paused.message, "reconciliation_tool_unavailable");
+      assert.deepEqual(paused.pending, intent);
+    }
+    assert.equal(journal.events(id).filter(e => e.code === "reconciliation_tool_unavailable").length, 1);
+    assert.equal((await drive(journal, id, app, model)).phase, "finished");
+    assert.equal(m.history().length, 1);
+    assert.equal(differentMuseum.history().length, 0);
+  } finally {
+    journal.close();
+    differentMuseum.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+museumTest("an old failed/unknown_tool operation requires an existing receipt from the original receiver", m => {
+  const journal = new MemoryJournal();
+  const id = "legacy-move", operation = id + ":1";
+  const args = { booking: "school-7", slot: MOVE_TO };
+  const old = initial(id, "Move the group", 4);
+  old.turn = 1;
+  old.pending = { tool: "move_booking", args, operation };
+  old.phase = "failed";
+  journal.create(old);
+  journal.commit(id, 0, old, { runId: id, turn: 1, phase: "failed", code: "unknown_tool" });
+  const app = bookingApp(m, "school-staff", "G");
+  const saved = journal.read(id);
+  assert.throws(() => inspectLegacyFailure(journal, id, app), /operation_not_committed/);
+  assert.deepEqual(journal.read(id), saved);
+  assert.equal(m.history().length, 0);
+  m.grant("school-staff", ["move", args.booking, args.slot], "G");
+  app.tools[0].execute(args, operation);
+  assert.throws(() => inspectLegacyFailure(journal, id, bookingApp(m, "school-staff", "G", "deduplicate")), /no_receipt_reader/);
+  assert.equal(inspectLegacyFailure(journal, id, app).observations[0].operation, operation);
+  assert.equal(journal.read(id).state.phase, "ready");
+  assert.equal(m.history().length, 1);
+});
+
+museumTest("an unbound legacy move never dispatches a replacement read or a deduplication retry", async m => {
+  const journal = new MemoryJournal();
+  const id = "old-pending", args = { booking: "school-7", slot: MOVE_TO };
+  const old = initial(id, "Move the group");
+  old.phase = "pending";
+  old.turn = 1;
+  old.pending = { tool: "move_booking", args, operation: id + ":1" };
+  journal.create(old);
+  const app = bookingApp(m, "school-staff", "G", "deduplicate");
+  const never = () => assert.fail("unexpected dispatch");
+  const wrong = { ...app, tools: [{ ...app.tools[0], effect: "read" as const, execute: never }] };
+  assert.equal((await drive(journal, id, wrong, never)).phase, "pending");
+  assert.equal((await drive(journal, id, app, never, { verifiedLegacyReceiver: true })).phase, "pending");
+  assert.equal(m.history().length, 0);
+});
+
 museumTest("wait resumes under same call budget", async (m) => {
   const j = new MemoryJournal();
   j.create(initial("r", "the holiday at 16:30", 3));
   const app = visitorApp(m);
-  assert.equal((await drive(j, "r", app, visitorModel)).phase, "waiting");
+  const prompt = pendingQuestion(await drive(j, "r", app, visitorModel));
   assert.equal(m.noticeCalls, 0);
-  supplyInput(j, "r", HOLIDAY);
+  supplyInput(j, "r", prompt.id, HOLIDAY);
   assert.equal((await drive(j, "r", app, visitorModel)).phase, "finished");
   assert.equal(j.read("r").state.turn, 3);
-  assert.throws(() => supplyInput(j, "r", HOLIDAY), /input_not_expected/);
+  const revision = j.read("r").revision;
+  supplyInput(j, "r", prompt.id, HOLIDAY);
+  assert.equal(j.read("r").revision, revision);
 });
 museumTest(
   "deadline aborts a hanging model and prevents tool dispatch",
@@ -267,7 +345,7 @@ museumTest(
       bookingApp(m, "school-staff", "G", "deduplicate"),
       () => null,
     );
-    assert.equal(r.phase, "uncertain");
+    assert.equal(r.phase, "pending");
     assert.equal(m.history().length, 0);
   },
 );

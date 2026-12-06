@@ -1,4 +1,4 @@
-import { drive, initial, MemoryJournal, Refusal, supplyInput } from "../src/harness.ts";
+import { drive, initial, MemoryJournal, pendingQuestion, Refusal, supplyInput } from "../src/harness.ts";
 import type { Application, Fields, Model, Observation } from "../src/harness.ts";
 
 export const DESK_TITLE = "Field Guide to City Trees";
@@ -140,7 +140,7 @@ export async function runLibraryWorkshop() {
   const id = "library";
   log.create(initial(id, "Is a copy available?", 5));
   const waiting = await drive(log, id, app, deskModel);
-  supplyInput(log, id, "Edition L-102");
+  supplyInput(log, id, pendingQuestion(waiting).id, "Edition L-102");
   const finished = await drive(log, id, app, deskModel);
 
   const stale = new MemoryJournal();

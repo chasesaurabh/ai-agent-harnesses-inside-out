@@ -1,6 +1,6 @@
 {
   "name": "ai-agent-harnesses-inside-out",
-  "version": "2.1.2",
+  "version": "2.1.3",
   "private": true,
   "type": "module",
   "description": "A local TypeScript agent harness and museum incident labs.",

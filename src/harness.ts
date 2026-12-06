@@ -21,19 +21,21 @@ export interface State {
   runId: string;
   question: string;
   // Populated on clarification. Older checkpoints may have only the user text.
-  messages?: Message[];
+  messages?: (Message & { inReplyTo?: string })[];
   phase: Phase;
   turn: number;
   maxTurns: number;
   deadline: number;
   observations: Observation[];
-  pending?: { tool: string; args: Fields; operation: string };
+  pending?: { tool: string; args: Fields; operation: string; effect?: Tool["effect"]; recoveryKey?: string };
   message?: string;
 }
 export interface Tool {
   name: string;
   definition: Fields;
   effect: "read" | "write";
+  // Trusted application identity for a write receiver and effect contract.
+  recoveryKey?: string;
   execute(args: Fields, operation: string, question?: string): Fields;
   // For a write, a restart uses its application-specific reconciliation contract.
   recover?(args: Fields, operation: string): Fields;
@@ -97,6 +99,10 @@ export interface Journal {
   events(id: string): Event[];
 }
 
+class CheckpointChanged extends Error {
+  constructor() { super("checkpoint changed"); }
+}
+
 export class MemoryJournal implements Journal {
   private rows = new Map<
     string,
@@ -117,7 +123,7 @@ export class MemoryJournal implements Journal {
   }
   commit(id: string, revision: number, state: State, event: Event) {
     const row = this.rows.get(id);
-    if (!row || row.revision !== revision) throw Error("checkpoint changed");
+    if (!row || row.revision !== revision) throw new CheckpointChanged();
     row.state = structuredClone(state);
     row.revision++;
     row.history.push(structuredClone(event));
@@ -159,7 +165,7 @@ export class SqliteJournal implements Journal {
           "UPDATE runs SET state=?, revision=revision+1 WHERE id=? AND revision=?",
         )
         .run(JSON.stringify(state), id, revision);
-      if (result.changes !== 1) throw Error("checkpoint changed");
+      if (result.changes !== 1) throw new CheckpointChanged();
       this.db
         .prepare("INSERT INTO events VALUES (?,?,?)")
         .run(id, revision + 1, JSON.stringify(event));
@@ -206,7 +212,8 @@ export function parseReply(input: unknown): Reply {
 export function assemble(state: State, app: Application): Request {
   return {
     question: state.question,
-    messages: structuredClone(state.messages ?? [{ role: "user", content: state.question }]),
+    messages: state.messages?.map(({ role, content }) => ({ role, content }))
+      ?? [{ role: "user", content: state.question }],
     turn: state.phase === "model_pending" ? state.turn : state.turn + 1,
     tools: app.tools.map((t) => t.definition),
     observations: structuredClone(state.observations),
@@ -252,7 +259,12 @@ export async function drive(
   id: string,
   app: Application,
   model: Model,
-  options: { pauseAfter?: "proposed" | "observed" } = {},
+  options: {
+    pauseAfter?: "proposed" | "observed";
+    // Older proposals predate receiver binding. The caller must identify the
+    // original tool before a read or read-only receipt inspection is safe.
+    verifiedLegacyReceiver?: boolean;
+  } = {},
 ): Promise<State> {
   let executingNew = false;
   for (;;) {
@@ -276,8 +288,14 @@ export async function drive(
     if (state.phase === "pending" && state.pending) {
       const { tool: name, args, operation } = state.pending;
       const tool = app.tools.find((t) => t.name === name);
-      if (!tool) {
-        save("failed", "unknown_tool");
+      const unbound = state.pending.effect === undefined;
+      if (!tool || (state.pending.effect && state.pending.effect !== tool.effect)
+        || (state.pending.recoveryKey && state.pending.recoveryKey !== tool.recoveryKey)
+        || (unbound && (!options.verifiedLegacyReceiver || (tool.effect === "write" && !tool.inspect)))) {
+        // A pending operation may already have reached its receiver. Preserve
+        // its key until the original application can reconcile it.
+        if (state.message !== "reconciliation_tool_unavailable")
+          save("pending", "reconciliation_tool_unavailable", "reconciliation_tool_unavailable");
         return state;
       }
       // An expired write may already have landed. Do not send another write here.
@@ -289,7 +307,9 @@ export async function drive(
       try {
         let value: Fields;
         if (tool.effect === "write" && !executingNew) {
-          const reconcile = expired ? tool.inspect : tool.recover;
+          // Old checkpoints have no binding to the approved write receiver.
+          // They may inspect an existing receipt but cannot authorize a resend.
+          const reconcile = expired || !state.pending.recoveryKey ? tool.inspect : tool.recover;
           if (!reconcile) {
             save(
               "uncertain",
@@ -357,8 +377,19 @@ export async function drive(
       save("finished", "verified", reply.answer);
       return state;
     }
+    const proposedTool = app.tools.find(tool => tool.name === reply.tool);
+    if (!proposedTool) {
+      save("failed", "unknown_tool");
+      return state;
+    }
+    if (proposedTool.effect === "write" && !proposedTool.recoveryKey) {
+      save("failed", "missing_recovery_key");
+      return state;
+    }
     state.pending = {
       tool: reply.tool,
+      effect: proposedTool.effect,
+      recoveryKey: proposedTool.recoveryKey,
       args: reply.args,
       operation: id + ":" + state.turn,
     };
@@ -381,27 +412,71 @@ export function abandonModelAttempt(journal: Journal, id: string, expectedTurn: 
   return state;
 }
 
+// Older drivers could mark an interrupted write failed/unknown_tool. An
+// operator supplies the verified original application. Only its read-only
+// receipt lookup is allowed; absence of proof leaves the checkpoint intact.
+export function inspectLegacyFailure(journal: Journal, id: string, app: Application): State {
+  const { state, revision } = journal.read(id);
+  const pending = state.pending;
+  if (state.phase !== "failed" || !pending || pending.effect !== undefined ||
+      journal.events(id).at(-1)?.code !== "unknown_tool")
+    throw new Refusal("legacy_inspection_not_applicable");
+  const tool = app.tools.find(candidate => candidate.name === pending.tool);
+  if (tool?.effect !== "write" || !tool.inspect) throw new Refusal("no_receipt_reader");
+  const value = tool.inspect(pending.args, pending.operation);
+  state.observations.push({ tool: pending.tool, operation: pending.operation, value });
+  state.phase = "ready";
+  delete state.pending;
+  delete state.message;
+  journal.commit(id, revision, state, {
+    runId: id, turn: state.turn, phase: "ready", code: "observed",
+    tool: pending.tool, operation: pending.operation,
+  });
+  return state;
+}
+
+// Render this pair together. The run and model turn survive a restart,
+// including for older waiting checkpoints that predate question IDs.
+export function pendingQuestion(state: State): { id: string; text: string } {
+  if (state.phase !== "waiting" || !state.message)
+    throw new Refusal("input_not_expected");
+  return { id: state.runId + ":question:" + state.turn, text: state.message };
+}
+
 export function supplyInput(
   journal: Journal,
   id: string,
+  questionId: string,
   answer: string,
 ): void {
-  const { state, revision } = journal.read(id);
-  if (state.phase !== "waiting" || !state.message || !answer.trim())
+  if (!questionId || typeof answer !== "string" || !answer.trim())
     throw new Refusal("input_not_expected");
-  state.messages ??= [{ role: "user", content: state.question }];
-  state.messages.push(
-    { role: "assistant", content: state.message },
-    { role: "user", content: answer },
-  );
-  // Tool authorization and deterministic checks use only user-supplied text.
-  state.question += "\n" + answer;
-  state.phase = "ready";
-  delete state.message;
-  journal.commit(id, revision, state, {
-    runId: id,
-    turn: state.turn,
-    phase: "ready",
-    code: "input_received",
-  });
+  for (;;) {
+    const { state, revision } = journal.read(id);
+    const accepted = state.messages?.find(message => message.inReplyTo === questionId);
+    if (accepted) {
+      if (accepted.content !== answer) throw new Refusal("answer_conflict");
+      return;
+    }
+    const question = pendingQuestion(state);
+    if (questionId !== question.id) throw new Refusal("wrong_question");
+    state.messages ??= [{ role: "user", content: state.question }];
+    state.messages.push(
+      { role: "assistant", content: question.text },
+      { role: "user", content: answer, inReplyTo: questionId },
+    );
+    // Tool authorization and deterministic checks use only user-supplied text.
+    state.question += "\n" + answer;
+    state.phase = "ready";
+    delete state.message;
+    try {
+      journal.commit(id, revision, state, {
+        runId: id, turn: state.turn, phase: "ready", code: "input_received",
+      });
+      return;
+    } catch (error) {
+      if (!(error instanceof CheckpointChanged)) throw error;
+      // A competing answer won the revision. Read its receipt before deciding.
+    }
+  }
 }

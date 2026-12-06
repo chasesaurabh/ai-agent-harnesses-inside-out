@@ -54,6 +54,7 @@ export interface Notice {
 
 export class Museum {
   db: DatabaseSync;
+  readonly receiverId: string;
   noticeCalls = 0;
   dropNextMoveReply = false;
   afterMoveCommit?: () => void;
@@ -61,6 +62,8 @@ export class Museum {
     this.db = new DatabaseSync(file);
     this.db.exec(`
       PRAGMA busy_timeout=3000;
+      CREATE TABLE IF NOT EXISTS service_identity (singleton INTEGER PRIMARY KEY CHECK(singleton=1), id TEXT NOT NULL);
+      INSERT OR IGNORE INTO service_identity VALUES (1, lower(hex(randomblob(16))));
       CREATE TABLE IF NOT EXISTS notices(id TEXT PRIMARY KEY,date TEXT UNIQUE,closes TEXT,lastEntry TEXT);
       CREATE TABLE IF NOT EXISTS opening_times(notice TEXT PRIMARY KEY, opens TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS principals(actor TEXT PRIMARY KEY, active INTEGER NOT NULL DEFAULT 1);
@@ -77,6 +80,7 @@ export class Museum {
       INSERT OR IGNORE INTO pages VALUES ('hours',1,'Opening 10:00–18:00.');
       INSERT OR IGNORE INTO invoices VALUES ('INV-7','reviewer',12500,10000),('INV-8','reviewer',9500,10000),('INV-9','external',9900,10000);
     `);
+    this.receiverId = String(this.db.prepare("SELECT id FROM service_identity WHERE singleton=1").get()!.id);
   }
   close() {
     this.db.close();
@@ -289,6 +293,7 @@ export function bookingApp(
   const tool: Tool = {
     name: "move_booking",
     effect: "write",
+    recoveryKey: m.receiverId + "/move-booking/v1",
     definition: definition("move_booking", ["booking", "slot"]),
     execute,
   };
@@ -365,6 +370,7 @@ export function editingApp(
       {
         name: "save_draft",
         effect: "write",
+        recoveryKey: m.receiverId + "/save-draft/v1",
         definition: definition("save_draft", ["page", "base", "body"]),
         execute: save,
         recover: save,

@@ -9,7 +9,7 @@ import {
   parseReply,
   Refusal,
   SqliteJournal,
-  supplyInput,
+  supplyInput, pendingQuestion,
 } from "./harness.ts";
 import type { Model, State, Journal } from "./harness.ts";
 import {
@@ -77,9 +77,10 @@ export async function loop(m: Museum) {
     const j = newRun(id, question, max);
     return short(await drive(j, id, app, model), j);
   }
-    const j = newRun("ambiguous", "Can I get in at 4:30 pm on the holiday?");
+  const j = newRun("ambiguous", "Can I get in at 4:30 pm on the holiday?");
   const waiting = await drive(j, "ambiguous", app, visitorModel);
-  supplyInput(j, "ambiguous", HOLIDAY);
+  const prompt = pendingQuestion(waiting);
+  supplyInput(j, "ambiguous", prompt.id, HOLIDAY);
   const resumed = await drive(j, "ambiguous", app, visitorModel);
   return {
     firstQuestion: waiting.message,

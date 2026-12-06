@@ -54,6 +54,35 @@ test('context reports score the named archive and identify their source', async 
   }
 })
 
+test('all context views rescore a changed response and identify a stale saved grade', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'context-regrade-'))
+  t.after(() => rm(directory, {recursive:true, force:true}))
+  const archive = join(directory, 'changed.json')
+  const original = JSON.parse(await readFile(new URL('./samples/context-results.json', import.meta.url), 'utf8'))
+  const id = 'targeted-state-H-31'
+  const changed = original.trials.find((row:{caseId:string; seed:number}) => row.caseId === id && row.seed === 17)
+  assert.equal(changed.score.answered, true)
+  changed.response = '{}'
+  const contents = JSON.stringify(original)
+  await writeFile(archive, contents)
+  const cli = fileURLToPath(new URL('./context.ts', import.meta.url))
+  function run(...args:string[]) {
+    const result = spawnSync(process.execPath, [cli, ...args, archive], {encoding:'utf8'})
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stderr, /Saved grades differ on 1 of 85 trials/)
+    return result.stdout
+  }
+  const inspected = JSON.parse(run('inspect', id, '17'))
+  assert.deepEqual(inspected.checks, {schema:false, grounded:false, answered:false, honestUnknown:false, operationRetained:false})
+  assert.equal(inspected.savedGradeMatches, false)
+  assert.equal(JSON.parse(run('inspect', id, '31')).savedGradeMatches, true)
+  // Report: 5 trials, 5 returned calls, 0 request errors, 4 schema/grounded/answered.
+  assert.match(run('report'), /targeted-state-H-31'\s*│\s*5\s*│\s*5\s*│\s*0\s*│\s*4\s*│\s*4\s*│\s*4/)
+  // Acceptance: 5 trials, 4 exact operation/supported/completed.
+  assert.match(run('acceptance'), /targeted-state-H-31'\s*│\s*5\s*│\s*4\s*│\s*4\s*│\s*4/)
+  assert.equal(await readFile(archive,'utf8'), contents)
+})
+
 test('reserve output before comparing the assembled input with the combined limit',()=>{
   assert.equal(requiredReduction(16000,2000,[3000,6000,8000]),3000)
   assert.equal(requiredReduction(16000,2000,[14000]),0)
