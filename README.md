@@ -2,7 +2,7 @@
 
 Build a model-directed loop around a fictional museum service. Inspect a proposed tool call before executing it, recover a booking after a lost reply, and keep a concurrent web edit when preparing a draft. The same loop also triages invoices against the current service record.
 
-Use the [book-v1.1.0 source release](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v1.1.0) for the first edition. The release’s checksum list identifies the exact source archive.
+Use the [second-edition source release, book-v2.0.0](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v2.0.0) for the expanded labs and recorded booking decisions. Readers following the first edition can use its original [book-v1.1.0 source release](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v1.1.0). Each release includes a source ZIP and checksum.
 
 ## Start here
 
@@ -17,6 +17,8 @@ npm run lab -- opening
 The first run prints `callsAfterProposal: 0`. A model-shaped reply proposed `lookup_notice`. Only the dispatcher contacts the museum. After a second scripted turn the application verifies the H-24 answer against the observation. Change the date to July 4, 2031 in a test and check that the application reports an unspecified last admission.
 
 ## Chapter map
+
+The [five field labs](field-labs/README.md) accompany Chapters 6, 9 and 16–19. Begin with `npm run field -- planning`, then try `memory`, `workspace`, `mcp` and `portable`. Have Git available on PATH for the file-workspace lab. The [museum experiments](providers/README.md) compare recorded Qwen replies under different tool menus. The [Codex experiments](codex-lab/README.md) use the same booking service and visitor. The traces can be replayed offline.
 
 | Chapter | Run from the extracted source root | Inspect |
 |---|---|---|

@@ -1,0 +1,27 @@
+{
+  "method": "NVML cumulative whole-board energy counter",
+  "device": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+  "deviceIndex": 0,
+  "traceFile": "qwen-energy-trace.json",
+  "preRunReference": {
+    "startUtc": "2026-12-05T23:59:50.869+00:00",
+    "endUtc": "2026-12-06T00:00:05.870+00:00",
+    "startMilliJoules": 37115921827,
+    "endMilliJoules": 37116124839,
+    "elapsedSeconds": 15.0,
+    "boardWh": 0.056392222222222226,
+    "meanBoardWatts": 13.534133333333333
+  },
+  "runWindow": {
+    "startUtc": "2026-12-06T00:00:05.871+00:00",
+    "endUtc": "2026-12-06T00:00:39.847+00:00",
+    "startMilliJoules": 37116124839,
+    "endMilliJoules": 37122723336,
+    "elapsedSeconds": 33.969,
+    "boardWh": 1.8329158333333333,
+    "meanBoardWatts": 194.2505519738585
+  },
+  "attempts": 12,
+  "successfulTasks": 12,
+  "boardWhPerSuccessfulTask": 0.15274298611111112
+}

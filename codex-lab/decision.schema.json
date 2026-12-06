@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["action", "booking", "slot", "message"],
+  "properties": {
+    "action": { "type": "string", "enum": ["speak", "list_slots", "move_booking", "check_move"] },
+    "booking": { "type": "string" },
+    "slot": { "type": "string" },
+    "message": { "type": "string" }
+  }
+}
