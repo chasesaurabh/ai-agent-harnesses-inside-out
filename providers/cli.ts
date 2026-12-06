@@ -1,4 +1,7 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { reserveEvidence } from "../research/evidence.ts";
+import { join } from "node:path";
+import { readFile } from "node:fs/promises";
 import { cases, runCase } from "./booking.ts";
 import { localEndpoint, liveSession } from "./protocol.ts";
 import type { Exchange } from "./protocol.ts";
@@ -80,6 +83,9 @@ if (mode === "replay" && args.length === 2) {
     toolPolicy: policy,
     runs: [],
   };
+  const destination = output ?? (mode === "live" ? join(".work", "booking-" + randomUUID() + ".json") : undefined);
+  const evidence = destination ? await reserveEvidence(destination, batch, cases.length * repeats) : undefined;
+  if (destination) console.error("Recording booking study at", destination);
   // The optional stdio module is loaded only by readers selecting that transport.
   const client = useMcp
     ? await (
@@ -103,16 +109,15 @@ if (mode === "replay" && args.length === 2) {
           client ? (booking) => client.lookup(booking) : undefined,
           policy,
         );
-        batch.runs.push({ id: scenario + "-" + (repetition + 1), seed, trial });
+        const record = { id: scenario + "-" + (repetition + 1), seed, trial };
+        batch.runs.push(record);
+        await evidence?.trial(record);
       }
     }
   } finally {
     if (client) await client.close();
   }
-  if (output)
-    await writeFile(output, JSON.stringify(batch, null, 2) + "\n", {
-      flag: "wx",
-    });
+  await evidence?.finish(batch);
   console.log(JSON.stringify(summary(batch), null, 2));
   if (batch.runs.some((r) => !r.trial.complete)) process.exitCode = 2;
 }

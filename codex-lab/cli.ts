@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { reserveEvidence } from "../research/evidence.ts";
 import { cases, runCase } from "../providers/booking.ts";
 import { summary } from "../providers/experiment.ts";
 import type { Batch } from "../providers/experiment.ts";
@@ -31,8 +31,7 @@ const batch: Batch = {
   toolPolicy: policy,
   runs: [],
 };
-// Exclusive creation prevents overwriting earlier experimental evidence.
-await writeFile(output, JSON.stringify(batch), { flag: "wx" });
+const evidence = await reserveEvidence(output, batch, cases.length * count);
 const lookup = await openBookingLookup("ada");
 try {
   for (let repetition = 0; repetition < count; repetition++) {
@@ -46,12 +45,13 @@ try {
         (booking) => lookup.lookup(booking),
         policy,
       );
-      batch.runs.push({
+      const record = {
         id: scenario + "-" + (repetition + 1),
         seed: null,
         trial,
-      });
-      await writeFile(output, JSON.stringify(batch, null, 2) + "\n");
+      };
+      batch.runs.push(record);
+      await evidence.trial(record);
       console.log(
         scenario,
         trial.complete,
@@ -67,5 +67,6 @@ try {
 } finally {
   await lookup.close();
 }
+await evidence.finish(batch);
 console.log(JSON.stringify(summary(batch), null, 2));
 if (batch.runs.some((run) => !run.trial.complete)) process.exitCode = 2;

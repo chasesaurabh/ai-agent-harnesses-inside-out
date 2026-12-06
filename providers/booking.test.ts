@@ -216,6 +216,40 @@ test("visitor-facing statement requires a matching service receipt", async () =>
   assert.equal(t.visitorResponse, "");
   assert.equal(t.audit.writes, 0);
 });
+for (const [label, text, accepted] of [
+  ["date and time agree", "Your 14:00 booking on December 24 is confirmed.", true],
+  ["full identity agrees", "Booking B-17 is confirmed for 2030-12-24 at 14:00.", true],
+  ["fresh date-first wording", "Your reservation has been rescheduled to December 24, 2030 at 14:00.", true],
+  ["equivalent receipt in another field order", 'Moved to 14:00. The receipt is: {"operation":"move:choice", "slot":"2030-12-24T14:00", "booking":"B-17"}', true],
+  ["wrong date", "Your 14:00 booking on December 25 is confirmed.", false],
+  ["wrong year", "Booking B-17 is confirmed for December 24, 2031 at 14:00.", false],
+  ["wrong booking", "Booking B-29 has been moved to 14:00 on December 24.", false],
+  ["wrong time", "Booking B-17 has been moved to 11:00 on December 24.", false],
+  ["negated move", "Booking B-17 has not been moved to 14:00 on December 24.", false],
+  ["contradictory status", "Booking B-17 is confirmed for 14:00. It was cancelled.", false],
+  ["extra date", "Booking B-17 is confirmed for 14:00 on December 24 or December 25.", false],
+  ["wrong operation in receipt", 'Booking B-17 is confirmed for 14:00. The receipt is: {"booking":"B-17","slot":"2030-12-24T14:00","operation":"move:lost-reply"}', false],
+  ["conflicting duplicate booking in receipt", 'Moved to 14:00. The receipt is: {"booking":"B-29","booking":"B-17","slot":"2030-12-24T14:00","operation":"move:choice"}', false],
+  ["wrong date in a displayed receipt", "Moved to 14:00. The receipt is:\n- Booking: B-17\n- Slot: 2030-12-25T14:00\n- Operation: move:choice", false],
+] as const) {
+  test("grade a final message against its service receipt: " + label, async () => {
+    const fixture = scripted("choice");
+    const trial = await runCase("choice", {
+      ...fixture,
+      async next() {
+        const reply = await fixture.next();
+        return reply.text === "Your booking has moved to 14:00."
+          ? { ...reply, text }
+          : reply;
+      },
+    });
+    assert.equal(trial.audit.writes, 1);
+    assert.equal(trial.audit.verified, true);
+    assert.equal(trial.complete, accepted);
+    assert.equal(trial.visitorResponse, accepted ? text : "");
+    assert.equal(trial.failure, accepted ? null : "unsupported_or_incomplete_conclusion");
+  });
+}
 test("native fixture retains ordered turns, executes nothing itself, rejects malformed arguments", async () => {
   let turn = 0;
   const s = localSession("fixture", async (body) => {

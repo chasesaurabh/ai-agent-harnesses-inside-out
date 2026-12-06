@@ -2,7 +2,7 @@
 
 Build a model-directed loop around a fictional museum service. Inspect a proposed tool call before executing it, recover a booking after a lost reply, and keep a concurrent web edit when preparing a draft. The same loop also triages invoices against the current service record.
 
-Use the [second-edition source release, book-v2.1.0](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v2.1.0) for the field labs, including the last-seat exercise, and the original recorded booking decisions. The [initial second-edition release](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v2.0.0) and [first-edition release](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v1.1.0) remain available. Each release includes a source ZIP and checksum.
+Use the [second-edition source release, book-v2.1.1](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v2.1.1) for the field labs, including the last-seat exercise, and the original recorded booking decisions. The [previous workshop release](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v2.1.0), the [initial second-edition release](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v2.0.0) and [first-edition release](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v1.1.0) remain available. Each release includes a source ZIP and checksum.
 
 ## Start here
 
@@ -33,16 +33,20 @@ The [six field labs](field-labs/README.md) accompany Chapters 6, 9 and 16–19. 
 | 13 | `npm run lab -- upgrade` | Read an old paused-work payload through a pinned version, migrate it, rehearse rollback and revoke its approval. The application checks the grant again. |
 | 14 | `npm run lab -- operate` | Follow an operator’s write pause, concurrency limit, throttled retry and cancellation on a virtual clock. The example counts are synthetic. |
 | 15 | `npm run capstone`, then `npm run lab -- takeover` | Start with the [editable candidate and on-call handover](exercises/invoice/README.md). Add your own regression test, repair the stale decision and compare the [maintainer’s answer](fixtures/maintainer-runbook.md). |
+| 16 | `npm run field -- planning` | Follow the missing date, superseded source and partial answer when the read budget runs out. |
+| 17 | `npm run booking:providers -- scripted` | Compare an approved move with a request for someone else's booking. Inspect what the visitor received and what the museum changed. |
+| 18 | `npm run booking:providers -- scripted --mcp` | Trace a lookup across the process boundary, the visitor's choice, and the receipt after a lost reply. [Replay a recorded model run](providers/README.md). |
+| 19 | `npm run field -- portable` | Inspect the checkpoint another worker can read and what it must check again when the service has changed. |
 
 ## Four transfer workshops
 
-Run one workshop after each part, from the same project root. Each uses synthetic data.
+Run one workshop after each of the first four parts, from the same project root. Each uses synthetic data.
 
 | Command | What you can verify |
 |---|---|
 | `npm run workshop -- library` | Identify the selected edition and verify its current availability. |
 | `npm run workshop -- policy` | Determine which equipment-loan rule applied on an earlier date. |
-| `npm run workshop -- delivery` | Compare receiver state and the sender's outbox when a delivery reply goes missing. |
+| `npm run workshop -- delivery`, then `npm run field -- capacity` | Workshop III follows a lost delivery reply, two visitors competing for one seat, and a museum move that succeeds while a ride falls through. [Last-seat lab](field-labs/README.md#who-owns-the-last-place) |
 | `npm run workshop -- cutover` | Decide which historical counts can be converted from cartons to individual pieces. |
 
 ### Interrupt the actual process after a commit

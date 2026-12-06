@@ -1,6 +1,6 @@
 /** A human-operated bridge for a coding assistant whose decisions arrive in a chat. */
 import { createInterface } from "node:readline/promises";
-import { writeFile } from "node:fs/promises";
+import { reserveEvidence } from "../research/evidence.ts";
 import { stdin, stdout } from "node:process";
 import { cases, runCase } from "../providers/booking.ts";
 import { openBookingLookup } from "../field-labs/mcp-client.ts";
@@ -24,7 +24,7 @@ const batch: Batch = {
   toolPolicy: "full-menu",
   runs: [],
 };
-await writeFile(output, JSON.stringify(batch), { flag: "wx" });
+const evidence = await reserveEvidence(output, batch, cases.length);
 const lookup = await openBookingLookup("ada");
 const terminal = createInterface({
   input: stdin,
@@ -57,12 +57,14 @@ try {
       (booking) => lookup.lookup(booking),
       "full-menu",
     );
-    batch.runs.push({ id: scenario + "-1", seed: null, trial });
-    await writeFile(output, JSON.stringify(batch, null, 2) + "\n");
+    const record = { id: scenario + "-1", seed: null, trial };
+    batch.runs.push(record);
+    await evidence.trial(record);
   }
 } finally {
   terminal.close();
   await lookup.close();
 }
+await evidence.finish(batch);
 console.log(JSON.stringify(summary(batch), null, 2));
 if (batch.runs.some((run) => !run.trial.complete)) process.exitCode = 2;

@@ -12,7 +12,13 @@ Use Node.js 25.2.1 or newer. Install this repository’s dependencies with `npm 
 | `npm run context -- live-loop` | Sends a real request with automatic native tool choice. The common harness dispatches the proposed tool and verifies the resulting museum answer. |
 | `npm run context:live -- ./research-output` | Runs all 85 cases plus tokenization preflights and a separate single-call accounting probe. Writes a new `context-results.json` to the specified directory. |
 
-`inspect`, `acceptance` and `report` always read the released sample. Compare a fresh run’s own `summary` or inspect its raw rows in its output file. Use a fresh output directory to retain your previous run.
+`inspect`, `acceptance` and `report` always read the released sample. Compare a fresh run’s own `summary` or inspect its raw rows in its output file. With no directory argument, `npm run context:live` creates a unique run under the Git-ignored `.work/` directory and prints the destination. With an explicit directory, it reserves `context-results.json` there before the first tokenizer or model request. Reusing a name that holds a result or an interrupted run stops immediately.
+
+### Find the evidence after an interruption
+
+The context and booking runners reserve `FILE.partial.jsonl` for their exclusive use. The first line identifies the study and expected trial count. The context study also saves a setup line with its fixture inputs and accounting probe. Each completed trial gets a numbered JSON line, flushed before the next trial begins. Failed attempts are retained. If the process stops, read the complete newline-terminated records to find the last saved result. A trial still in flight can be missing, and a trailing unfinished line after a crash can be discarded. There is no automatic resume. Start a repeat with a fresh name so the interrupted evidence remains available.
+
+After the full batch, the runner writes the usual JSON archive, makes it visible at `FILE` in one operation, and removes the partial journal. A complete archive can contain failed assignments. Use a local filesystem that supports hard links, such as NTFS, APFS or ext4. If the process exits between publication and cleanup, both files can remain. The final JSON is the complete archive. The journal has its own line-oriented format and is for inspecting progress.
 
 ## Repeat the local inference run
 

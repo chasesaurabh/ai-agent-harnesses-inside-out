@@ -1,4 +1,6 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { reserveEvidence } from './evidence.ts'
 import { resolve, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { development, heldOut, interventions, policies, policyCase, makeMessages, grade, distractions, notice } from './fixtures.ts'
@@ -77,6 +79,10 @@ export function summarize(rows:Trial[]){
 }
 async function live(outDir:string) {
   const cases=interventions()
+  const destination=join(outDir,'context-results.json')
+  const header={model,prompt:'museum-evidence-v1',schema:'decision-evidence-v1',checkpoint:'task-ref-v1',tokenizer:'vLLM /tokenize using same chat template',settings:{seeds,temperature:0.35,topP:0.9,reservedOutput:output,policyCombinedBudget:maxCombinedPolicy,thinking:false}}
+  const evidence=await reserveEvidence(destination,header,(cases.length+policies.length*2)*seeds.length)
+  console.error('Recording context study at',destination)
   for(const h of [development,heldOut])for(const policy of policies){
     cases.push(await policyCase(policy,h,async cards=>await tokens(makeMessages(h,cards))+output<=maxCombinedPolicy))
   }
@@ -87,6 +93,8 @@ async function live(outDir:string) {
   const tokenMap=new Map<string,number>()
   for(const c of cases)tokenMap.set(c.id,await tokens(makeMessages(c.holiday,c.cards,c.promptVariant)))
   const ledger=await account()
+  const setup={overflow,accounting:ledger,cases:cases.map(c=>({id:c.id,holiday:c.holiday,policy:c.policy??null,promptVariant:c.promptVariant??'standard',cards:c.cards,expected:c.expected,truth:c.truth,trackOperation:c.trackOperation}))}
+  await evidence.setup(setup)
   const trials:Trial[]=[]
   for(let repetition=0;repetition<seeds.length;repetition++){
     // Alternate cases across repetitions so all five seeds do not occupy one timing block.
@@ -103,20 +111,18 @@ async function live(outDir:string) {
         trials.push({...common,input:null,output:null,elapsedMs:Math.round(performance.now()-started),finish:'error',response:null,score:grade(c,null),error:e instanceof Error?e.name:'Error'})
         console.error(`Request failed for ${c.id}; retained in denominator.`)
       }
+      await evidence.trial(trials[trials.length-1])
     }
     console.error(`Finished trial block ${repetition+1}/${seeds.length}.`)
   }
-  await mkdir(outDir,{recursive:true})
-  const result={model,prompt:'museum-evidence-v1',schema:'decision-evidence-v1',checkpoint:'task-ref-v1',tokenizer:'vLLM /tokenize using same chat template',settings:{seeds,temperature:0.35,topP:0.9,reservedOutput:output,policyCombinedBudget:maxCombinedPolicy,thinking:false},
-    overflow,accounting:ledger,cases:cases.map(c=>({id:c.id,holiday:c.holiday,policy:c.policy??null,promptVariant:c.promptVariant??'standard',cards:c.cards,expected:c.expected,truth:c.truth,trackOperation:c.trackOperation})),
-    trials,summary:summarize(trials)}
-  await writeFile(join(outDir,'context-results.json'),JSON.stringify(result,null,2)+'\n')
+  const result={...header,...setup,trials,summary:summarize(trials)}
+  await evidence.finish(result)
   console.table(result.summary)
   if(trials.some(t=>t.error))process.exitCode=1
 }
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
   const [mode='offline',argument,seedArg]=process.argv.slice(2)
-  if(mode==='live')await live(resolve(argument??'research-output'))
+  if(mode==='live')await live(resolve(argument??join('.work','context-'+randomUUID())))
   else if(mode==='live-loop'){
     const {liveMuseum}=await import('./live-museum.ts')
     const result=await liveMuseum(endpoint,model)
