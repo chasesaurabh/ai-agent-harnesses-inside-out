@@ -114,8 +114,35 @@ test("planner surfaces inconsistent current sources instead of silently overwrit
   );
   assert.equal(out.state, "partial");
   assert.equal(out.known.opens, undefined);
+  assert.deepEqual(out.known.lastEntry, { value: "16:00", source: "desk-B" });
   assert.ok(out.events.includes("stop:conflict:desk-A:desk-B"));
 });
+
+test("the order of requested fields never hides a fact from a paid read", () => {
+  const {openingFirst, admissionFirst} = planningDemo();
+  const expected = {
+    state: "partial",
+    known: { opens: {value: "10:00", source: "desk-B"} },
+    missing: ["lastEntry"],
+    events: ["read:desk-A", "read:desk-B", "stop:conflict:desk-A:desk-B"],
+    next: "Ask the admissions desk to reconcile desk-A and desk-B.",
+  };
+  assert.deepEqual(openingFirst, expected);
+  assert.deepEqual(admissionFirst, expected);
+});
+
+test("a conflict hands off the disputed field even with a third read available", () => {
+  const date = "2030-12-24";
+  const result = planVisit({date, wants:["lastEntry", "opens"]}, [
+    {id:"A", date, authority:"museum", fields:{lastEntry:"16:00"}},
+    {id:"B", date, authority:"museum", fields:{lastEntry:"16:30", opens:"10:00"}, successor:"C"},
+    {id:"C", date, authority:"museum", fields:{opens:"11:00", lastEntry:"17:00"}},
+  ], ["A", "B"], 3);
+  assert.deepEqual(result.events, ["read:A", "read:B", "stop:conflict:A:B"]);
+  assert.deepEqual(result.known, {opens:{value:"10:00", source:"B"}});
+  assert.deepEqual(result.missing, ["lastEntry"]);
+});
+
 test("memory survives restart, expires at its boundary, and stays scoped to owner and assignment", (t) => {
   const out = memoryDemo(temporary(t));
   assert.deepEqual(

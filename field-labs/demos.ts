@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { Museum } from "../src/museum.ts";
 import { planVisit, holidayLeads } from "./planning.ts";
+import type { Lead } from "./planning.ts";
 import { VisitorMemory } from "./memory.ts";
 import { SiteWorkspace } from "./workspace.ts";
 import { localProcessEnv } from "./process-env.ts";
@@ -11,6 +12,11 @@ import { localProcessEnv } from "./process-env.ts";
 export function planningDemo() {
   const wants = ["opens", "lastEntry"] as const;
   const goal = { date: "2030-12-24", wants: [...wants] };
+  const conflictingNotices: Lead[] = [
+    { id: "desk-A", authority: "museum", date: goal.date, fields: { lastEntry: "16:00" } },
+    { id: "desk-B", authority: "museum", date: goal.date, fields: { opens: "10:00", lastEntry: "16:30" } },
+  ];
+  const desks = conflictingNotices.map(notice => notice.id);
   return {
     clarification: planVisit(
       { wants: [...wants] },
@@ -20,6 +26,8 @@ export function planningDemo() {
     ),
     full: planVisit(goal, holidayLeads, ["visitor-guide", "forum"], 3),
     partial: planVisit(goal, holidayLeads, ["H-24"], 1),
+    openingFirst: planVisit(goal, conflictingNotices, desks, 2),
+    admissionFirst: planVisit({ ...goal, wants: ["lastEntry", "opens"] }, conflictingNotices, desks, 2),
   };
 }
 

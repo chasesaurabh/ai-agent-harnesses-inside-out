@@ -91,26 +91,28 @@ export function planVisit(
     if (lead.date !== goal.date) {
       events.push("discard:wrong-date");
     } else {
+      const conflictingSources = new Set<string>();
       for (const field of wanted) {
         const value = lead.fields[field];
-        if (known[field] && value && value !== known[field]!.value) {
-          const previous = known[field]!.source;
+        if (!value) continue;
+        const previous = known[field];
+        if (previous && value !== previous.value) {
+          conflictingSources.add(previous.source);
           delete known[field];
-          events.push("stop:conflict:" + previous + ":" + id);
-          return {
-            state: "partial",
-            events,
-            known,
-            missing: wanted.filter((f) => !known[f]),
-            next:
-              "Ask the admissions desk to reconcile " +
-              previous +
-              " and " +
-              id +
-              ".",
-          };
+        } else {
+          known[field] = { value, source: id };
         }
-        if (value) known[field] = { value, source: id };
+      }
+      // Each read pays for the whole notice. Keep its supported fields before
+      // handing any disagreements back to the desk.
+      if (conflictingSources.size) {
+        const previous = [...conflictingSources].sort();
+        for (const source of previous) events.push("stop:conflict:" + source + ":" + id);
+        return {
+          state: "partial", events, known,
+          missing: wanted.filter(field => !known[field]),
+          next: "Ask the admissions desk to reconcile " + [...previous, id].join(" and ") + ".",
+        };
       }
       if (wanted.every((field) => known[field])) {
         return {

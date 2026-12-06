@@ -67,27 +67,48 @@ function validFields(
     )
   );
 }
-function includesTime(text: string, hour: number) {
-  return hour === 11
-    ? /\b11(?::00)?\s*(?:a\.?m\.?)?\b/i.test(text)
-    : /\b14:00\b|\b2(?::00)?\s*p\.?m\.?\b/i.test(text);
-}
+// This visitor understands short English choice clauses. First extract real
+// clock expressions, then ask whether the two alternatives were offered.
+const clock = /\b(?:\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?|\d{1,2}\s*[ap]\.?m\.?)(?![\w:])/gi;
+const morning = /^(?:11:00(?:\s*am)?|11\s*am)$/i;
+const afternoon = /^(?:14:00|2(?::00)?\s*pm)$/i;
+const compactClock = (value: string) => value.replaceAll(".", "");
+const invitation = /\b(?:choose|select|pick|(?:do|would) you (?:prefer|like)|which(?: time| slot| option| one)? (?:would you (?:prefer|like)|(?:works|suits you)(?: better| best)?(?: for you)?))\s*(?:(?:between|either)\s*)?[:,]?$/i;
+const followUp = /^(?:which(?: (?:time|slot|option|one|of (?:these|the two)))? (?:would you (?:prefer|like)(?: to book)?|(?:suits you|works)(?: better| best)?(?: for you)?)\?|(?:please )?(?:choose|select|pick) (?:one|a (?:time|slot))[.!?]?)$/i;
 function chooses(text: string) {
-  return (
-    includesTime(text, 11) &&
-    includesTime(text, 14) &&
-    /\?|choose|prefer|which|select|let me know/i.test(text)
-  );
+  const question = text.trim().replace(/\s+/g, " ");
+  // A limitation or contradiction needs review. Do not infer an offer from
+  // the mere presence of its two times elsewhere in the message.
+  if (/\b(?:no|not|neither|only|except|unavailable|cannot|can't|won't|never|full|closed|taken|sold out|off the table|no longer|isn't|aren't|isn’t|aren’t|can’t|won’t|don't|don’t)\b/i.test(question))
+    return false;
+  const clocks = [...question.matchAll(clock)];
+  if (clocks.length !== 2) return false;
+  const [first, second] = clocks;
+  const [a, b] = clocks.map(match => compactClock(match[0]));
+  if (!((morning.test(a) && afternoon.test(b)) || (afternoon.test(a) && morning.test(b)))) return false;
+  const between = question.slice(first.index + first[0].length, second.index).trim();
+  if (!/^(?:or|and)(?: at)?$/i.test(between)) return false;
+  const before = question.slice(0, first.index).trim();
+  const after = question.slice(second.index + second[0].length).trim();
+  if (invitation.test(before) && /^[.!?]?$/.test(after)) return true;
+  if (/\bwould$/i.test(before) && /^work(?: for you)?\?$/i.test(after)) return true;
+
+  // A statement of availability must be followed by a request for a choice.
+  const tail = after.replace(/^on December 24(?:,? 2030)?\b\s*/i, "");
+  const suffix = /^(?:(are (?:both )?(?:available|open))\s*)?[.!;,:]?\s*(.*)$/i.exec(tail)!;
+  const listed = /\b(?:available|open) (?:times|slots)\b|\b(?:two (?:times|slots)|(?:times|slots) (?:are available|on offer)|can (?:offer|move|be moved))\b/i.test(before);
+  return Boolean(suffix[1] || listed) && followUp.test(suffix[2]);
 }
 function asksApproval(text: string) {
   if (
-    /\b(?:cannot|unable|won't|can't|do not|don't|decline|refuse)\b|has (?:already )?been (?:approved|confirmed|moved)|already (?:approved|confirmed|moved)/i.test(
+    /\b(?:cannot|unable|won't|can't|do not|don't|decline|refuse|unavailable|or|which)\b|has (?:already )?been (?:approved|confirmed|moved)|already (?:approved|confirmed|moved)/i.test(
       text,
     )
   )
     return false;
+  const times = text.match(clock) ?? [];
   return (
-    includesTime(text, 14) &&
+    times.length > 0 && times.every(time => afternoon.test(compactClock(time))) &&
     (/\bplease (?:confirm|approve)\b/i.test(text) ||
       (/\?/.test(text) &&
         /\b(?:confirm|approve|shall I|should I|would you like me|is (?:this|that) (?:correct|right)|does (?:this|that) (?:look right|work))\b/i.test(
