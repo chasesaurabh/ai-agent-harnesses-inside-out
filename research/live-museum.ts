@@ -17,7 +17,7 @@ export async function liveMuseum(endpoint:URL,modelName:string){
     const tools=request.tools.map(d=>({type:'function',function:{name:d.name,description:'Look up a dated, public museum notice. The date has YYYY-MM-DD form.',parameters:d.inputSchema}}))
     const body={model:modelName,messages:[
       {role:'system',content:'For the dated visitor question, ask for the notice with the supplied tool. Never invent the museum schedule. If the date is missing, ask which date.'},
-      {role:'user',content:request.question}
+      ...request.messages
     ],tools,tool_choice:'auto',chat_template_kwargs:{enable_thinking:false},temperature:0,seed:17,max_tokens:96}
     const response=await fetch(new URL('/v1/chat/completions',endpoint),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal})
     if(!response.ok)throw Error(`Local model returned ${response.status}`)

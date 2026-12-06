@@ -7,8 +7,10 @@ export type Reply =
   | { kind: "finish"; answer: string };
 
 export type Observation = { tool: string; operation: string; value: Fields };
+export type Message = { role: "user" | "assistant"; content: string };
 export type Phase =
   | "ready"
+  | "model_pending"
   | "pending"
   | "waiting"
   | "finished"
@@ -18,6 +20,8 @@ export interface State {
   version: 2;
   runId: string;
   question: string;
+  // Populated on clarification. Older checkpoints may have only the user text.
+  messages?: Message[];
   phase: Phase;
   turn: number;
   maxTurns: number;
@@ -37,6 +41,7 @@ export interface Tool {
 }
 export interface Request {
   question: string;
+  messages: Message[];
   turn: number;
   tools: Fields[];
   observations: Observation[];
@@ -201,7 +206,8 @@ export function parseReply(input: unknown): Reply {
 export function assemble(state: State, app: Application): Request {
   return {
     question: state.question,
-    turn: state.turn + 1,
+    messages: structuredClone(state.messages ?? [{ role: "user", content: state.question }]),
+    turn: state.phase === "model_pending" ? state.turn : state.turn + 1,
     tools: app.tools.map((t) => t.definition),
     observations: structuredClone(state.observations),
   };
@@ -225,12 +231,19 @@ async function modelUntil(
   });
   try {
     return await Promise.race([
-      Promise.resolve().then(() => model(request, controller.signal)),
+      Promise.resolve().then(() => {
+        if (Date.now() >= deadline) throw new Refusal("deadline");
+        return model(request, controller.signal);
+      }),
       expired,
     ]);
   } finally {
     clearTimeout(timer);
   }
+}
+
+function remainingModelBudget(state: State): boolean {
+  return state.turn < state.maxTurns && Date.now() < state.deadline;
 }
 
 // Executes the next transitions until a boundary or, for a crash drill, a named checkpoint.
@@ -243,7 +256,9 @@ export async function drive(
 ): Promise<State> {
   let executingNew = false;
   for (;;) {
-    const { state, revision } = journal.read(id);
+    const checkpoint = journal.read(id);
+    const state = checkpoint.state;
+    let revision = checkpoint.revision;
     const save = (phase: Phase, code: string, msg?: string) => {
       state.phase = phase;
       state.message = msg;
@@ -255,6 +270,7 @@ export async function drive(
         });
       if (phase === "ready") delete state.pending;
       journal.commit(id, revision, state, event);
+      revision++;
     };
     if (state.phase !== "ready" && state.phase !== "pending") return state;
     if (state.phase === "pending" && state.pending) {
@@ -311,11 +327,17 @@ export async function drive(
     }
     const request = assemble(state, app);
     state.turn++;
+    // Only the worker that wins this revision may send the request. A crash
+    // between reservation and dispatch still consumes the slot.
+    save("model_pending", "model_attempt_reserved");
     let reply: Reply;
     try {
       reply = parseReply(await modelUntil(model, request, state.deadline));
     } catch (e) {
-      if (!(e instanceof Refusal)) throw e;
+      if (!(e instanceof Refusal)) {
+        save(remainingModelBudget(state) ? "ready" : "failed", "model_error");
+        throw e;
+      }
       save("failed", e.message);
       return state;
     }
@@ -346,14 +368,33 @@ export async function drive(
   }
 }
 
+// Use after establishing that the previous worker should no longer own this
+// turn. A concurrent late reply cannot commit against the superseded revision.
+export function abandonModelAttempt(journal: Journal, id: string, expectedTurn: number): State {
+  const { state, revision } = journal.read(id);
+  if (state.phase !== "model_pending" || state.turn !== expectedTurn)
+    throw new Refusal("model_attempt_changed");
+  state.phase = remainingModelBudget(state) ? "ready" : "failed";
+  journal.commit(id, revision, state, {
+    runId: id, turn: state.turn, phase: state.phase, code: "model_outcome_unknown",
+  });
+  return state;
+}
+
 export function supplyInput(
   journal: Journal,
   id: string,
   answer: string,
 ): void {
   const { state, revision } = journal.read(id);
-  if (state.phase !== "waiting" || !answer.trim())
+  if (state.phase !== "waiting" || !state.message || !answer.trim())
     throw new Refusal("input_not_expected");
+  state.messages ??= [{ role: "user", content: state.question }];
+  state.messages.push(
+    { role: "assistant", content: state.message },
+    { role: "user", content: answer },
+  );
+  // Tool authorization and deterministic checks use only user-supplied text.
   state.question += "\n" + answer;
   state.phase = "ready";
   delete state.message;

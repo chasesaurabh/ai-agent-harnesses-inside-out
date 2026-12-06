@@ -1,9 +1,58 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { grade, heldOut, interventions, makeMessages, policyCase } from './fixtures.ts'
 import type { Case } from './fixtures.ts'
 import { fullContract, requiredReduction, summarize } from './context.ts'
+
+test('context reports score the named archive and identify their source', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'context-reader-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const bundled = fileURLToPath(new URL('./samples/context-results.json', import.meta.url))
+  const cli = fileURLToPath(new URL('./context.ts', import.meta.url))
+  const run = (...args: string[]) => spawnSync(process.execPath, [cli, ...args], { cwd: directory, encoding: 'utf8' })
+  const baseline = run('acceptance')
+  assert.equal(baseline.status, 0, baseline.stderr)
+  assert.equal(baseline.stdout.split(/\r?\n/)[0], 'Archive: ' + bundled)
+  assert.match(baseline.stdout, /position-middle/)
+
+  const original = JSON.parse(await readFile(bundled, 'utf8'))
+  const id = 'reader-case', name = 'my context run.json', archive = join(directory, name)
+  const c = { ...original.cases[0], id }
+  const trial = { ...original.trials[0], caseId: id, response: JSON.stringify({ ...c.expected, operation: null }) }
+  await writeFile(archive, JSON.stringify({ ...original, cases: [c], trials: [trial] }))
+  for (const mode of ['acceptance', 'report']) {
+    const result = run(mode, name)
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(result.stdout.split(/\r?\n/)[0], 'Archive: ' + archive)
+    assert.match(result.stdout, /reader-case/)
+    assert.doesNotMatch(result.stdout, /position-middle/)
+    if (mode === 'acceptance') assert.match(result.stdout, /reader-case'\s*│\s*1\s*│\s*1\s*│\s*1\s*│\s*1/)
+  }
+  const inspected = run('inspect', id, String(trial.seed), name)
+  assert.equal(inspected.status, 0, inspected.stderr)
+  assert.equal(JSON.parse(inspected.stdout).archive, archive)
+  assert.equal(JSON.parse(inspected.stdout).runId, id + '-' + trial.seed)
+
+  await writeFile(join(directory, 'broken.json'), '{')
+  await writeFile(join(directory, 'unrelated.json'), '{"results":[]}')
+  for (const [args, error] of [
+    [['acceptance', 'missing.json'], /ENOENT[^\n]*missing\.json/],
+    [['acceptance', 'broken.json'], /Invalid JSON in context archive:[^\n]*broken\.json/],
+    [['report', 'unrelated.json'], /Expected a decision-evidence-v1 context archive[^\n]*unrelated\.json/],
+    [['acceptance', name, 'unused'], /Usage: context acceptance/],
+    [['inspect', id, String(trial.seed), name, 'unused'], /Usage: context inspect/],
+  ] as const) {
+    const result = run(...args)
+    assert.notEqual(result.status, 0)
+    assert.match(result.stderr, error)
+    assert.equal(result.stdout, '')
+  }
+})
 
 test('reserve output before comparing the assembled input with the combined limit',()=>{
   assert.equal(requiredReduction(16000,2000,[3000,6000,8000]),3000)

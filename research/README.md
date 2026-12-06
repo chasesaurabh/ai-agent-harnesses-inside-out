@@ -12,7 +12,15 @@ Use Node.js 25.2.1 or newer. Install this repository’s dependencies with `npm 
 | `npm run context -- live-loop` | Sends a real request with automatic native tool choice. The common harness dispatches the proposed tool and verifies the resulting museum answer. |
 | `npm run context:live -- ./research-output` | Runs all 85 cases plus tokenization preflights and a separate single-call accounting probe. Writes a new `context-results.json` to the specified directory. |
 
-`inspect`, `acceptance` and `report` always read the released sample. Compare a fresh run’s own `summary` or inspect its raw rows in its output file. With no directory argument, `npm run context:live` creates a unique run under the Git-ignored `.work/` directory and prints the destination. With an explicit directory, it reserves `context-results.json` there before the first tokenizer or model request. Reusing a name that holds a result or an interrupted run stops immediately.
+The three read commands default to the bundled archive. To evaluate your own run, pass the completed JSON file. Each table starts with the absolute path of its source. The single-trial JSON output includes that path in `archive`. An unreadable archive ends the command with an error.
+
+```sh
+npm run context -- acceptance ./research-output/context-results.json
+npm run context -- report ./research-output/context-results.json
+npm run context -- inspect current 17 ./research-output/context-results.json
+```
+
+With no directory argument, `npm run context:live` creates a unique run under the Git-ignored `.work/` directory and prints the destination. With an explicit directory, it reserves `context-results.json` there before the first tokenizer or model request. Reusing a name that holds a result or an interrupted run stops immediately.
 
 ### Find the evidence after an interruption
 

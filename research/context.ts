@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { reserveEvidence } from './evidence.ts'
 import { resolve, join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { development, heldOut, interventions, policies, policyCase, makeMessages, grade, distractions, notice } from './fixtures.ts'
 import type { Case } from './fixtures.ts'
 
@@ -121,7 +121,8 @@ async function live(outDir:string) {
   if(trials.some(t=>t.error))process.exitCode=1
 }
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
-  const [mode='offline',argument,seedArg]=process.argv.slice(2)
+  const [mode='offline',...args]=process.argv.slice(2)
+  const [argument,seedArg,inspectArchive]=args
   if(mode==='live')await live(resolve(argument??join('.work','context-'+randomUUID())))
   else if(mode==='live-loop'){
     const {liveMuseum}=await import('./live-museum.ts')
@@ -130,7 +131,25 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.met
     if(result.phase!=='finished')process.exitCode=1
   }
   else if(mode==='inspect'||mode==='report'||mode==='acceptance'){
-    const sample=JSON.parse(await readFile(new URL('./samples/context-results.json',import.meta.url),'utf8'))
+    const inspecting = mode === 'inspect'
+    if (args.length > (inspecting ? 3 : 1)) {
+      throw Error(`Usage: context ${mode} ${inspecting ? '[CASE] [SEED] [ARCHIVE]' : '[ARCHIVE]'}`)
+    }
+    const supplied = inspecting ? inspectArchive : argument
+    const archive = supplied === undefined
+      ? fileURLToPath(new URL('./samples/context-results.json', import.meta.url))
+      : resolve(supplied)
+    const contents = await readFile(archive, 'utf8')
+    let sample
+    try {
+      sample = JSON.parse(contents)
+    } catch {
+      throw Error(`Invalid JSON in context archive: ${archive}`)
+    }
+    if (sample?.schema !== 'decision-evidence-v1' || !Array.isArray(sample.cases) || !Array.isArray(sample.trials)) {
+      throw Error(`Expected a decision-evidence-v1 context archive with cases and trials: ${archive}`)
+    }
+    if (!inspecting) console.log('Archive:', archive)
     if(mode==='report')console.table(summarize(sample.trials))
     else if(mode==='acceptance'){
       console.table(sample.cases.map((c:Case)=>{
@@ -145,7 +164,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.met
       const c=sample.cases.find((r:Case)=>r.id===id)
       if(!trial||!c)throw Error('Unknown case or seed. Use report for case names and 17, 31, 47, 59 or 71 for the seed.')
       // Allowlisted synthetic source references and scores; no question, raw model output or notice content.
-      console.log(JSON.stringify({runId:`${id}-${seed}`,turn:1,model:sample.model,prompt:c.promptVariant,
+      console.log(JSON.stringify({archive,runId:`${id}-${seed}`,turn:1,model:sample.model,prompt:c.promptVariant,
         schema:sample.schema,policy:c.policy??'intervention',date:c.holiday.date,sourceIds:trial.sourceIds,
         inputTokens:trial.input,completionTokens:trial.output,elapsedMs:trial.elapsedMs,finish:trial.finish,
         checks:trial.score},null,2))

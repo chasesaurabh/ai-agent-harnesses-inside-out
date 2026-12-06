@@ -9,8 +9,10 @@ test("the visitor chooses between two public editions and the published receipt 
   assert.equal(result.clarification, "Choose an edition: 2018 (L-101), 2024 (L-102)");
   assert.equal(result.original, "L-102 (2024), West: 0 available.");
   assert.deepEqual(result.events, [
-    [1, "proposed"], [1, "observed"], [2, "needs_input"], [2, "input_received"],
-    [3, "proposed"], [3, "observed"], [4, "verified"],
+    [1, "model_attempt_reserved"], [1, "proposed"], [1, "observed"],
+    [2, "model_attempt_reserved"], [2, "needs_input"], [2, "input_received"],
+    [3, "model_attempt_reserved"], [3, "proposed"], [3, "observed"],
+    [4, "model_attempt_reserved"], [4, "verified"],
   ]);
   assert.equal(result.stalePhase, "failed");
   assert.equal(result.staleReason, "unsupported_completion");

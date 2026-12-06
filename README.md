@@ -2,7 +2,7 @@
 
 Build a model-directed loop around a fictional museum service. Inspect a proposed tool call before executing it, recover a booking after a lost reply, and keep a concurrent web edit when preparing a draft. The same loop also triages invoices against the current service record.
 
-Use the [second-edition source release, book-v2.1.1](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v2.1.1) for the field labs, including the last-seat exercise, and the original recorded booking decisions. The [previous workshop release](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v2.1.0), the [initial second-edition release](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v2.0.0) and [first-edition release](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v1.1.0) remain available. Each release includes a source ZIP and checksum.
+Use the [second-edition source release, book-v2.1.2](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v2.1.2) for the restart-safe turn budget, saved clarification exchanges, field labs and recorded booking decisions. The [previous workshop release](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v2.1.0), the [initial second-edition release](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v2.0.0) and [first-edition release](https://github.com/chasesaurabh/ai-agent-harnesses-inside-out/releases/tag/book-v1.1.0) remain available. Each release includes a source ZIP and checksum.
 
 ## Start here
 
