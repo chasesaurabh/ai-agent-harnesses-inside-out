@@ -1,6 +1,6 @@
 # Field labs
 
-Run each exercise from the extracted companion's root with Node.js 25.2.1 or a supported later release. The workspace exercise also needs Git on PATH. The five commands use local synthetic records and require no provider account. See the provider chapter for running an actual model through the museum booking service.
+Run each exercise from the extracted companion's root with Node.js 25.2.1 or a supported later release. The workspace exercise also needs Git on PATH. The six commands use local synthetic records and require no provider account. See the provider chapter for running an actual model through the museum booking service.
 
 | Command | What to inspect |
 |---|---|
@@ -9,8 +9,17 @@ Run each exercise from the extracted companion's root with Node.js 25.2.1 or a s
 | `npm run field -- workspace` | Two actual site snapshots, the rejected first review, the reconciled change, and undo after an unrelated live edit. |
 | `npm run field -- mcp` | Both sides of two JSON-RPC sessions. The first server exits after reading the source; the replacement returns the public notice. |
 | `npm run field -- portable` | Two operating-system worker processes, a versioned JSON checkpoint, the interrupted worker's exit code, and one new read of the changed source. |
+| `npm run field -- capacity` | Two independently approved moves compete for one museum seat. A failed ride and a failed attempt to restore the winner's original booking leave a verified partial result. |
 
-Memory, workspace and portable create a fresh directory inside the system temporary directory and print its path. To choose another parent, pass an **existing** directory, for example `npm run field -- workspace .`. The generated files remain available for inspection after the program ends. The printed paths are local to your machine.
+Memory, workspace, portable and capacity create a fresh directory inside the system temporary directory and print its path. To choose another parent, pass an **existing** directory, for example `npm run field -- workspace .`. The generated files remain available for inspection after the program ends. The printed paths are local to your machine.
+
+### Who owns the last place?
+
+Run `npm run field -- capacity`. Ada and Ben each ask the museum for openings, and both see 14:00. Both approve changing their own bookings. The demonstration fixes their commit order so you can follow it. In [the booking service](capacity.ts), a SQLite write transaction checks the approved revision and current capacity, updates the booking when it can, and records the outcome. A unique constraint on the slot protects its single place. Read the loser's original booking after the rejection. A new destination needs a fresh approval. Replaying a declined operation returns the recorded decision.
+
+The transport desk owns its own database and cannot reserve Ada a 14:00 ride. Casey has already obtained Ada's former museum seat by the time Ada approves trying to move back. The group update uses current bookings and the museum's compensation receipt. Compare that message with each desk's ledger. A receipt for an earlier successful operation remains historically true even if the current booking later changes.
+
+The [capacity tests](capacity.test.ts) run both commit orders and also release two independently connected Node workers after both observe and approve the same seat. The fixture uses local SQLite databases and simulated trusted confirmation controls. The recorded model trials use a separate, fixed-availability service.
 
 ### What does a useful partial answer contain?
 
