@@ -53,11 +53,23 @@ export class VisitorMemory {
     if (scope.kind === "assignment" && !scope.job.trim())
       throw new Error("assignment ID required");
     const job = scope.kind === "assignment" ? scope.job : "";
-    this.db
-      .prepare(
-        "INSERT INTO notes(owner,job,key,value,source,expires,revision) VALUES (?,?,?,?,?,?,1)",
-      )
-      .run(owner, job, note.key, note.value, note.source, note.expires ?? null);
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      // An expired row may still occupy this key. A new consent creates a
+      // new ID so previously issued correction and deletion handles stay stale.
+      this.db.prepare(
+        "DELETE FROM notes WHERE owner=? AND job=? AND key=? AND expires<=?",
+      ).run(owner, job, note.key, now);
+      const inserted = this.db.prepare(
+        `INSERT INTO notes(owner,job,key,value,source,expires,revision)
+         VALUES (?,?,?,?,?,?,1) ON CONFLICT(owner,job,key) DO NOTHING`,
+      ).run(owner, job, note.key, note.value, note.source, note.expires ?? null);
+      if (!inserted.changes) throw new Error("memory already active; use its current version to correct it");
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
   }
 
   inspect(owner: string, job: string, now: number): Memory[] {

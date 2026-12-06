@@ -5,13 +5,17 @@ Run each exercise from the extracted companion's root with Node.js 25.2.1 or a s
 | Command | What to inspect |
 |---|---|
 | `npm run field -- planning` | A missing visit date, a superseded source, three successful reads, and a one-read partial answer. |
-| `npm run field -- memory` | Two assignments and two visitors. Follow one preference from consent through correction and deletion, and see when an assignment-only instruction leaves context. |
+| `npm run field -- memory` | Two assignments and two visitors. Follow one preference from consent through correction and deletion, then renew an expired preference before cleanup and try deleting it with its old handle. |
 | `npm run field -- workspace` | Two actual site snapshots, the rejected first review, the reconciled change, and undo after an unrelated live edit. |
 | `npm run field -- mcp` | Both sides of two JSON-RPC sessions. The first server exits after reading the source; the replacement returns the public notice. |
 | `npm run field -- portable` | Two operating-system worker processes, a versioned JSON checkpoint, the interrupted worker's exit code, and one new read of the changed source. |
 | `npm run field -- capacity` | Two independently approved moves compete for one museum seat. A failed ride and a failed attempt to restore the winner's original booking leave a verified partial result. |
 
 Memory, workspace, portable and capacity create a fresh directory inside the system temporary directory and print its path. To choose another parent, pass an **existing** directory, for example `npm run field -- workspace .`. The generated files remain available for inspection after the program ends. The printed paths are local to your machine.
+
+### Reopening a workspace from an older release
+
+Current workspaces store publication against the draft owner, name and approved revision. If two drafts share a Git commit, publishing one still leaves the other editable. When updating a pre-v2.1.4 lab, obtain a fresh review by name. A draft outside the site's history can be adopted automatically. If its revision is already in the site history and the old workspace has no named publication record, check the original editor's release record. Supply a current review and the verified decision to `workspace.recordLegacyDecision(owner, id, review, "published")` or use `"open"` for a confirmed unpublished draft. If the record cannot identify the draft, leave it unresolved.
 
 ### Who owns the last place?
 

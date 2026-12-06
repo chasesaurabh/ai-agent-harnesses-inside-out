@@ -10,6 +10,7 @@ type Tree = Record<Page, string>;
 type Change = { page: Page; before: string; after: string };
 export type Review = {
   owner: string;
+  id: string;
   draft: string;
   site: string;
   base: string;
@@ -22,6 +23,11 @@ const initial: Tree = {
   "welcome.md": "Welcome to the museum.\n",
 };
 const siteRef = "refs/heads/site";
+// Object ID of the empty blob in this SHA-1 exercise repository. An open
+// draft's publication ref points here; a sealed one's points to its commit.
+const openDraft = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391";
+const publicationRef = (owner: string, id: string) => "refs/workspace/publications/" + owner + "/" + id;
+const undoRef = (owner: string, id: string) => "refs/workspace/undos/" + owner + "/" + id;
 function draftRef(owner: string, id: string) {
   if (![owner, id].every((x) => /^[a-z][a-z0-9-]{0,39}$/.test(x)))
     throw new Error("invalid draft identity");
@@ -119,11 +125,31 @@ export class SiteWorkspace {
     return this.git(["rev-parse", "--verify", ref]).trim();
   }
   private update(ref: string, next: string, expected: string) {
+    this.transaction([`update ${ref} ${next} ${expected}`]);
+  }
+  private transaction(commands: string[]) {
     try {
-      this.git(["update-ref", ref, next, expected]);
+      this.git(["update-ref", "--stdin"], commands.join("\n") + "\n");
     } catch {
       throw new Error("workspace pointer changed or unavailable; review again");
     }
+  }
+  private recorded(ref: string) {
+    return this.git(["for-each-ref", "--format=%(objectname)", ref]).trim();
+  }
+  private publication(owner: string, id: string, draft: string) {
+    const marker = publicationRef(owner, id);
+    const recorded = this.recorded(marker);
+    if (recorded) return recorded;
+    const live = this.oid(siteRef);
+    if (this.inHistory(draft, live))
+      throw new Error("legacy publication needs evidence for this named draft");
+    // A legacy draft outside site history was never published by the old
+    // append-only site API. Recheck all heads while adopting it.
+    this.git(["hash-object", "-w", "--stdin"], "");
+    this.transaction([`verify ${siteRef} ${live}`, `verify ${draftRef(owner, id)} ${draft}`,
+      `create ${marker} ${openDraft}`]);
+    return openDraft;
   }
   private commit(tree: Tree, parent: string | undefined, message: string) {
     const entries = pages.map((page) => {
@@ -154,9 +180,12 @@ export class SiteWorkspace {
     this.git(["worktree", "add", "--quiet", "--detach", directory, siteRef]);
   }
   begin(owner: string, id: string) {
+    const ref = draftRef(owner, id);
     const live = this.oid(siteRef);
     const draft = this.commit(this.read(live), live, "Open working copy");
-    this.update(draftRef(owner, id), draft, "0".repeat(40));
+    this.git(["hash-object", "-w", "--stdin"], "");
+    this.transaction([`verify ${siteRef} ${live}`, `create ${ref} ${draft}`,
+      `create ${publicationRef(owner, id)} ${openDraft}`]);
   }
   stage(
     owner: string,
@@ -167,13 +196,16 @@ export class SiteWorkspace {
   ) {
     if (!pages.includes(page)) throw new Error("unknown site page");
     const ref = draftRef(owner, id);
-    const head = expectedDraft ?? this.oid(ref);
-    if (this.published(head, this.oid(siteRef)))
+    const head = this.oid(ref);
+    if (expectedDraft !== undefined && expectedDraft !== head)
+      throw new Error("workspace pointer changed or unavailable; review again");
+    if (this.publication(owner, id, head) !== openDraft)
       throw new Error("published working copy is sealed; open another draft");
     const base = this.oid(head + "^");
     const tree = this.read(head);
     tree[page] = text;
-    this.update(ref, this.commit(tree, base, "Save proposed edits"), head);
+    const next = this.commit(tree, base, "Save proposed edits");
+    this.transaction([`verify ${publicationRef(owner, id)} ${openDraft}`, `update ${ref} ${next} ${head}`]);
   }
   externalEdit(page: Page, text: string) {
     if (!pages.includes(page)) throw new Error("unknown site page");
@@ -191,13 +223,14 @@ export class SiteWorkspace {
     const conflicts = edits
       .filter((c) => mergeText(c.before, live[c.page], c.after) === undefined)
       .map((c) => c.page);
-    return { owner, draft, site, base, changes: edits, conflicts };
+    return { owner, id, draft, site, base, changes: edits, conflicts };
   }
-  private verifyReview(owner: string, id: string, reviewed: Review) {
+  private verifyReview(owner: string, id: string, reviewed: Review, checkLive = true) {
     if (
       reviewed.owner !== owner ||
+      reviewed.id !== id ||
       reviewed.draft !== this.oid(draftRef(owner, id)) ||
-      reviewed.site !== this.oid(siteRef) ||
+      (checkLive && reviewed.site !== this.oid(siteRef)) ||
       reviewed.base !== this.oid(reviewed.draft + "^")
     ) {
       throw new Error("review is stale");
@@ -206,7 +239,7 @@ export class SiteWorkspace {
     if (JSON.stringify(reviewed.changes) !== JSON.stringify(actual))
       throw new Error("review text changed");
   }
-  private published(draft: string, site: string) {
+  private inHistory(draft: string, site: string) {
     try {
       this.git(["merge-base", "--is-ancestor", draft, site]);
       return true;
@@ -215,6 +248,28 @@ export class SiteWorkspace {
       throw e;
     }
   }
+  // For an imported workspace whose old refs share a published commit, an
+  // operator must identify the named draft from an independent release record.
+  recordLegacyDecision(owner: string, id: string, reviewed: Review, decision: "open" | "published") {
+    this.verifyReview(owner, id, reviewed);
+    if (!this.inHistory(reviewed.draft, reviewed.site) || !["open", "published"].includes(decision))
+      throw new Error("expected an ambiguous legacy publication");
+    this.git(["hash-object", "-w", "--stdin"], "");
+    const marker = publicationRef(owner, id);
+    const value = decision === "open" ? openDraft : reviewed.draft;
+    const prior = this.recorded(marker);
+    if (prior === value) return;
+    if (prior) throw new Error("draft publication state already recorded");
+    const commands = [`verify ${draftRef(owner, id)} ${reviewed.draft}`,
+      `verify ${siteRef} ${reviewed.site}`, `create ${marker} ${value}`];
+    if (decision === "published") {
+      const oldUndoRef = "refs/undo-receipts/" + reviewed.draft;
+      const oldUndo = this.recorded(oldUndoRef);
+      commands.push(`verify ${oldUndoRef} ${oldUndo || "0".repeat(40)}`);
+      if (oldUndo) commands.push(`create ${undoRef(owner, id)} ${oldUndo}`);
+    }
+    this.transaction(commands);
+  }
   rebase(
     owner: string,
     id: string,
@@ -222,7 +277,7 @@ export class SiteWorkspace {
     resolutions: Partial<Tree> = {},
   ) {
     this.verifyReview(owner, id, reviewed);
-    if (this.published(reviewed.draft, reviewed.site))
+    if (this.publication(owner, id, reviewed.draft) !== openDraft)
       throw new Error("published working copy is sealed");
     const live = this.read(reviewed.site);
     // Recompute every change from immutable objects rather than trusting caller-supplied diff text.
@@ -245,38 +300,41 @@ export class SiteWorkspace {
       reviewed.site,
       "Reconcile with current site",
     );
-    this.update(draftRef(owner, id), next, reviewed.draft);
+    this.transaction([`verify ${siteRef} ${reviewed.site}`,
+      `verify ${publicationRef(owner, id)} ${openDraft}`,
+      `update ${draftRef(owner, id)} ${next} ${reviewed.draft}`]);
   }
   publish(owner: string, id: string, approved: Review) {
-    if (
-      approved.owner === owner &&
-      approved.draft === this.oid(draftRef(owner, id)) &&
-      approved.base === approved.site &&
-      approved.base === this.oid(approved.draft + "^") &&
-      this.published(approved.draft, this.oid(siteRef))
-    )
-      return approved.draft;
-    this.verifyReview(owner, id, approved);
+    this.verifyReview(owner, id, approved, false);
+    const marker = publicationRef(owner, id);
+    const prior = this.publication(owner, id, approved.draft);
+    if (prior === approved.draft && approved.base === approved.site) return prior;
+    if (prior !== openDraft) throw new Error("published working copy is sealed");
     if (approved.site !== approved.base)
       throw new Error("rebase and approve a fresh review");
-    this.update(siteRef, approved.draft, approved.site);
+    try {
+      if (this.oid(siteRef) !== approved.site) throw new Error("review is stale");
+      this.transaction([`verify ${draftRef(owner, id)} ${approved.draft}`,
+        `update ${siteRef} ${approved.draft} ${approved.site}`,
+        `update ${marker} ${approved.draft} ${openDraft}`]);
+    } catch (error) {
+      if (this.recorded(marker) !== approved.draft) throw error;
+    }
     return approved.draft;
   }
   undo(owner: string, id: string, receipt: string) {
     const draft = this.oid(draftRef(owner, id));
     if (receipt !== draft)
       throw new Error("receipt does not match owned draft");
-    const marker = "refs/undo-receipts/" + receipt;
-    const recorded = () =>
-      this.git(["for-each-ref", "--format=%(objectname)", marker]).trim();
+    if (this.publication(owner, id, draft) !== receipt)
+      throw new Error("no matching published change");
+    const marker = undoRef(owner, id);
+    const recorded = () => this.recorded(marker);
     const priorUndo = recorded();
     if (priorUndo) return priorUndo;
     const current = this.oid(siteRef);
-    try {
-      this.git(["merge-base", "--is-ancestor", receipt, current]);
-    } catch {
-      throw new Error("no matching published change");
-    }
+    if (!this.inHistory(receipt, current))
+      throw new Error("no matching published change in current site history");
     const before = this.read(this.oid(receipt + "^"));
     const after = this.read(receipt);
     const live = this.read(current);

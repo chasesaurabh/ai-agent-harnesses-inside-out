@@ -66,7 +66,13 @@ export function memoryDemo(directory: string) {
     );
     const corrected = notes.inspect("ada", "tomorrow", 2);
     const finishedNotes = notes.finish("ada", "today");
-    const expired = notes.expire(4);
+    const atExpiryBeforeCleanup = notes.inspect("ada", "tomorrow", 4);
+    notes.remember("ada", { kind: "preference", consent: true }, {
+      key: "party-size", value: "4", source: "visit-3:message-1", expires: 5,
+    }, 4);
+    const renewedPartySize = notes.inspect("ada", "tomorrow", 4).find(n => n.key === "party-size")!;
+    const staleDeletion = notes.forget("ada", "", "party-size", corrected.find(n => n.key === "party-size")!);
+    const expired = notes.expire(5);
     const deleted = notes.forget(
       "ada",
       "",
@@ -79,9 +85,12 @@ export function memoryDemo(directory: string) {
       otherVisitor,
       corrected,
       finishedNotes,
+      atExpiryBeforeCleanup,
+      renewedPartySize,
+      staleDeletion,
       expired,
       deleted,
-      afterDeletion: notes.inspect("ada", "tomorrow", 4),
+      afterDeletion: notes.inspect("ada", "tomorrow", 5),
     };
   } finally {
     notes.close();
