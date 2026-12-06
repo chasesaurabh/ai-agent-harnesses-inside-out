@@ -58,7 +58,8 @@ try {
         trial.failure ?? "",
         trial.elapsedMs,
       );
-      if (trial.failure === "transport_or_protocol_error" && !exchanges.length)
+      if (trial.failure === "transport_or_protocol_error" &&
+          !exchanges.some(exchange => Object.hasOwn(exchange.response as object, "decision")))
         throw Error(
           "The first decision failed. Check CLI authentication, model, executable path and output schema.",
         );

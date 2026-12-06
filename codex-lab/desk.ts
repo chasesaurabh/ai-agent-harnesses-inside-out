@@ -31,6 +31,8 @@ const terminal = createInterface({
   output: stdout,
   terminal: false,
 });
+const inputClosed = new AbortController();
+terminal.once("close", () => inputClosed.abort());
 try {
   for (const scenario of cases) {
     const exchanges: Exchange[] = [];
@@ -46,6 +48,7 @@ try {
         );
         const message = await terminal.question(
           "Enter one JSON object with string fields action, booking, slot, message.\n",
+          { signal: inputClosed.signal },
         );
         return { message, usage: null };
       },

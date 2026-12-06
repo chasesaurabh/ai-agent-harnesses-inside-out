@@ -27,7 +27,10 @@ export interface State {
   maxTurns: number;
   deadline: number;
   observations: Observation[];
-  pending?: { tool: string; args: Fields; operation: string; effect?: Tool["effect"]; recoveryKey?: string };
+  pending?: {
+    tool: string; args: Fields; operation: string; effect?: Tool["effect"]; recoveryKey?: string;
+    dispatchWithheld?: true;
+  };
   message?: string;
 }
 export interface Tool {
@@ -39,6 +42,8 @@ export interface Tool {
   execute(args: Fields, operation: string, question?: string): Fields;
   // For a write, a restart uses its application-specific reconciliation contract.
   recover?(args: Fields, operation: string): Fields;
+  // The receiver may replay a retained result but cannot create a missing operation.
+  recoveryRequiresExisting?: true;
   inspect?(args: Fields, operation: string): Fields;
 }
 export interface Request {
@@ -266,11 +271,13 @@ export async function drive(
     verifiedLegacyReceiver?: boolean;
   } = {},
 ): Promise<State> {
-  let executingNew = false;
+  let newProposal: { operation: string; revision: number } | undefined;
   for (;;) {
     const checkpoint = journal.read(id);
     const state = checkpoint.state;
     let revision = checkpoint.revision;
+    const executingNew = state.phase === "pending" && newProposal !== undefined &&
+      state.pending?.operation === newProposal.operation && revision === newProposal.revision;
     const save = (phase: Phase, code: string, msg?: string) => {
       state.phase = phase;
       state.message = msg;
@@ -284,9 +291,19 @@ export async function drive(
       journal.commit(id, revision, state, event);
       revision++;
     };
-    if (state.phase !== "ready" && state.phase !== "pending") return state;
-    if (state.phase === "pending" && state.pending) {
+    // Older drivers treated a missing receipt as a conclusive negative. The
+    // correction below admits only inspection, even if an old grant is live.
+    if (state.phase === "failed" && state.pending && journal.events(id).at(-1)?.code === "operation_not_committed")
+      save("uncertain", "receipt_history_unverified", "receipt_history_unverified");
+    const inspectGap = state.phase === "uncertain" && state.message === "receipt_history_unverified";
+    if (inspectGap && !state.pending) return state;
+    if (state.phase !== "ready" && state.phase !== "pending" && !inspectGap) return state;
+    if ((state.phase === "pending" || inspectGap) && state.pending) {
       const { tool: name, args, operation } = state.pending;
+      if (state.pending.dispatchWithheld) {
+        save("failed", "operation_not_dispatched");
+        return state;
+      }
       const tool = app.tools.find((t) => t.name === name);
       const unbound = state.pending.effect === undefined;
       if (!tool || (state.pending.effect && state.pending.effect !== tool.effect)
@@ -294,10 +311,12 @@ export async function drive(
         || (unbound && (!options.verifiedLegacyReceiver || (tool.effect === "write" && !tool.inspect)))) {
         // A pending operation may already have reached its receiver. Preserve
         // its key until the original application can reconcile it.
-        if (state.message !== "reconciliation_tool_unavailable")
+        if (!inspectGap && state.message !== "reconciliation_tool_unavailable")
           save("pending", "reconciliation_tool_unavailable", "reconciliation_tool_unavailable");
         return state;
       }
+      const receiptOnly = tool.inspect ?? (state.pending.recoveryKey && tool.recoveryRequiresExisting ? tool.recover : undefined);
+      if (inspectGap && (tool.effect !== "write" || !receiptOnly)) return state;
       // An expired write may already have landed. Do not send another write here.
       const expired = Date.now() >= state.deadline;
       if (expired && (executingNew || tool.effect === "read")) {
@@ -309,7 +328,7 @@ export async function drive(
         if (tool.effect === "write" && !executingNew) {
           // Old checkpoints have no binding to the approved write receiver.
           // They may inspect an existing receipt but cannot authorize a resend.
-          const reconcile = expired || !state.pending.recoveryKey ? tool.inspect : tool.recover;
+          const reconcile = inspectGap || expired || !state.pending.recoveryKey ? receiptOnly : tool.recover;
           if (!reconcile) {
             save(
               "uncertain",
@@ -326,14 +345,19 @@ export async function drive(
       } catch (e) {
         if (e instanceof LostReply) return state; // durable pending record already exists
         if (e instanceof Refusal) {
-          const unconfirmed = tool.effect === "write" && !executingNew &&
-            e.message !== "operation_not_committed";
+          if (tool.effect === "write" && !executingNew &&
+            (e.message === "receipt_history_unverified" || e.message === "operation_not_committed")) {
+            if (!inspectGap) save("uncertain", "receipt_history_unverified", "receipt_history_unverified");
+            return state;
+          }
+          if (inspectGap) return state; // A denied lookup cannot overturn the unresolved outcome.
+          const unconfirmed = tool.effect === "write" && !executingNew;
           save(unconfirmed ? "uncertain" : "failed", e.message);
           return state;
         }
         throw e;
       }
-      executingNew = false;
+      newProposal = undefined;
       if (options.pauseAfter === "observed") return state;
       continue;
     }
@@ -390,12 +414,13 @@ export async function drive(
       tool: reply.tool,
       effect: proposedTool.effect,
       recoveryKey: proposedTool.recoveryKey,
+      ...(proposedTool.effect === "write" && options.pauseAfter === "proposed" ? { dispatchWithheld: true as const } : {}),
       args: reply.args,
       operation: id + ":" + state.turn,
     };
     save("pending", "proposed");
     if (options.pauseAfter === "proposed") return state;
-    executingNew = true;
+    newProposal = { operation: state.pending.operation, revision };
   }
 }
 

@@ -261,7 +261,7 @@ export function bookingApp(
     m.authorize(actor);
     return { booking, slot };
   }
-  function execute(args: Fields, operation: string): Fields {
+  function recordMove(args: Fields, operation: string, existingOnly: boolean): Fields {
     const receipt = m.transaction(() => {
       const { booking, slot } = validate(args);
       m.checkGrant(actor, ["move", booking, slot], grant);
@@ -277,12 +277,14 @@ export function bookingApp(
           throw new Refusal("operation_conflict");
         return { booking, slot, operation };
       }
+      if (existingOnly) throw new Refusal("receipt_history_unverified");
       m.db.prepare("UPDATE bookings SET slot=? WHERE id=?").run(slot, booking);
       m.db
         .prepare("INSERT INTO moves VALUES (?,?,?,?)")
         .run(operation, actor, booking, slot);
       return { booking, slot, operation };
     });
+    if (existingOnly) return receipt;
     m.afterMoveCommit?.();
     if (m.dropNextMoveReply) {
       m.dropNextMoveReply = false;
@@ -295,16 +297,19 @@ export function bookingApp(
     effect: "write",
     recoveryKey: m.receiverId + "/move-booking/v1",
     definition: definition("move_booking", ["booking", "slot"]),
-    execute,
+    execute: (args, operation) => recordMove(args, operation, false),
   };
-  if (contract === "deduplicate") tool.recover = execute;
+  if (contract === "deduplicate") {
+    tool.recover = (args, operation) => recordMove(args, operation, true);
+    tool.recoveryRequiresExisting = true;
+  }
   if (contract === "status")
     tool.inspect = tool.recover = (args, operation) => {
       const { booking, slot } = validate(args);
       const r = m.db
         .prepare("SELECT * FROM moves WHERE operation=?")
         .get(operation);
-      if (!r) throw new Refusal("operation_not_committed");
+      if (!r) throw new Refusal("receipt_history_unverified");
       if (r.actor !== actor || r.booking !== booking || r.slot !== slot)
         throw new Refusal("operation_conflict");
       return { booking, slot, operation };

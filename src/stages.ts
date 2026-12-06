@@ -5,8 +5,8 @@ import { Museum, MOVE_TO, bookingApp, proposing } from "./museum.ts";
 
 export async function bookingStage(stage: string, directory: string) {
   if (!directory) throw Error("Supply a disposable exercise directory.");
-  if (!["prepare", "crash", "inspect", "recover", "recover-legacy"].includes(stage))
-    throw Error("Expected prepare, crash, inspect, recover or recover-legacy.");
+  if (!["prepare", "hold", "crash", "inspect", "recover", "recover-legacy"].includes(stage))
+    throw Error("Expected prepare, hold, crash, inspect, recover or recover-legacy.");
   const root = resolve(directory),
     runs = join(root, "runs.sqlite"),
     service = join(root, "museum.sqlite");
@@ -27,21 +27,26 @@ export async function bookingStage(stage: string, directory: string) {
       m.grant("school-staff", ["move", "school-7", MOVE_TO], approval);
       j.create(initial(id, "Move the school visit.", 4, 24 * 60 * 60 * 1000));
     }
-    if (stage === "crash" || stage === "recover" || stage === "recover-legacy") {
-      if (stage === "crash") {
+    if (stage === "hold" || stage === "crash" || stage === "recover" || stage === "recover-legacy") {
+      if (stage === "crash" || stage === "hold") {
         if (j.read(id).state.phase !== "ready" || m.history().length !== 0)
-          throw Error("The crash drill requires a fresh prepared run.");
+          throw Error("This drill requires a fresh prepared run.");
         // This deliberately terminates only this CLI process at a documented boundary.
-        m.afterMoveCommit = () => process.exit(75);
+        if (stage === "crash") m.afterMoveCommit = () => process.exit(75);
       }
       const app = bookingApp(m, "school-staff", approval);
       if (stage === "recover-legacy") {
         const old = j.read(id).state;
-        if (old.phase === "failed") inspectLegacyFailure(j, id, app);
-        else if (old.phase !== "pending" || old.pending?.tool !== "move_booking" ||
-                 old.pending.effect !== undefined)
-          throw Error("Expected a legacy pending move or failed/unknown_tool checkpoint.");
+        const last = j.events(id).at(-1)?.code;
+        if (old.phase === "failed" && last === "unknown_tool") inspectLegacyFailure(j, id, app);
+        else if (old.pending?.tool !== "move_booking" ||
+          !((old.phase === "pending" && old.pending.effect === undefined) ||
+            (old.phase === "failed" && last === "operation_not_committed") ||
+            (old.phase === "uncertain" && last === "receipt_history_unverified")))
+          throw Error("Expected a legacy interrupted move with an outstanding receipt.");
       }
+      if (stage === "recover" && j.read(id).state.phase === "ready" && !j.read(id).state.observations.length)
+        throw Error("No dispatched move to recover.");
       await drive(
         j,
         id,
@@ -51,7 +56,7 @@ export async function bookingStage(stage: string, directory: string) {
           { booking: "school-7", slot: MOVE_TO },
           "Move verified.",
         ),
-        { verifiedLegacyReceiver: stage === "recover-legacy" },
+        { verifiedLegacyReceiver: stage === "recover-legacy", pauseAfter: stage === "hold" ? "proposed" : undefined },
       );
     }
     return {

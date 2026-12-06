@@ -223,7 +223,7 @@ museumTest("an old failed/unknown_tool operation requires an existing receipt fr
   journal.commit(id, 0, old, { runId: id, turn: 1, phase: "failed", code: "unknown_tool" });
   const app = bookingApp(m, "school-staff", "G");
   const saved = journal.read(id);
-  assert.throws(() => inspectLegacyFailure(journal, id, app), /operation_not_committed/);
+  assert.throws(() => inspectLegacyFailure(journal, id, app), /receipt_history_unverified/);
   assert.deepEqual(journal.read(id), saved);
   assert.equal(m.history().length, 0);
   m.grant("school-staff", ["move", args.booking, args.slot], "G");

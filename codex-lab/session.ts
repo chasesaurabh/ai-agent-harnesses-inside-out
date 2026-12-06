@@ -48,7 +48,10 @@ export function parseDecision(
   text: string,
   turn: number,
 ): Pick<Reply, "text" | "calls"> {
-  const value: unknown = JSON.parse(text);
+  return decisionValue(JSON.parse(text), turn);
+}
+
+function decisionValue(value: unknown, turn: number): Pick<Reply, "text" | "calls"> {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw Error("Expected one decision.");
   const row = value as Record<string, unknown>;
@@ -200,17 +203,23 @@ export function codexSession(
         "Use message only for speak, booking only for a tool, and slot only for move_booking or check_move. " +
         "Your host dispatches proposals. Do not execute commands, browse, or invoke Codex tools.\n" +
         JSON.stringify(request);
-      const response = await decide(prompt, model, allowedActions);
-      const decision = parseDecision(response.message, ++turn);
-      exchanges.push({
-        request: { prompt, allowedActions },
-        response: {
-          decision: JSON.parse(response.message),
-          usage: response.usage,
-        },
-      });
-      history.push({ role: "assistant", content: decision });
-      return { ...decision, reportedModel: null, usage: response.usage };
+      const sent = { prompt, allowedActions };
+      turn++;
+      let failure = "decision_unavailable";
+      try {
+        const response = await decide(prompt, model, allowedActions);
+        failure = "invalid_json";
+        const value: unknown = JSON.parse(response.message);
+        failure = "invalid_decision";
+        const decision = decisionValue(value, turn);
+        exchanges.push({ request: sent, response: { decision: value, usage: response.usage } });
+        history.push({ role: "assistant", content: decision });
+        return { ...decision, reportedModel: null, usage: response.usage };
+      } catch {
+        // Provider errors, parser messages and rejected input can contain private text.
+        exchanges.push({ request: sent, response: { failure } });
+        throw Error("Decision turn failed: " + failure);
+      }
     },
   };
 }
