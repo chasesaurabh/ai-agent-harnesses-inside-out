@@ -15,7 +15,7 @@ Memory, workspace, portable and capacity create a fresh directory inside the sys
 
 ### Reopening a workspace from an older release
 
-Current workspaces store publication against the draft owner, name and approved revision. If two drafts share a Git commit, publishing one still leaves the other editable. When updating a pre-v2.1.4 lab, obtain a fresh review by name. A draft outside the site's history can be adopted automatically. If its revision is already in the site history and the old workspace has no named publication record, check the original editor's release record. Supply a current review and the verified decision to `workspace.recordLegacyDecision(owner, id, review, "published")` or use `"open"` for a confirmed unpublished draft. If the record cannot identify the draft, leave it unresolved.
+Current workspaces store publication against the draft owner, name and approved revision. If two drafts share a Git commit, publishing one still leaves the other editable. When updating a workspace that predates named publication records, obtain a fresh review by name. A draft outside the site's history can be adopted automatically. If its revision is already in the site history and the old workspace has no named publication record, check the original editor's release record. Supply a current review and the verified decision to `workspace.recordLegacyDecision(owner, id, review, "published")` or use `"open"` for a confirmed unpublished draft. If the record cannot identify the draft, leave it unresolved.
 
 ### Who owns the last place?
 
